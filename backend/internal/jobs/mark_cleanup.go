@@ -31,14 +31,42 @@ func DeleteOldTaskMarks(ctx context.Context) (int64, error) {
 	return tag.RowsAffected(), nil
 }
 
-// CleanUpOldMarks is the job the server runs. It deletes the old marks and says so in the log when it
-// has deleted any, and a problem is logged and never stops the server.
+// DeleteOldCourseTaskMarks does the same for course task marks: the same retention, and the same
+// club's-own-day rule, worked out from the course the task belongs to.
+func DeleteOldCourseTaskMarks(ctx context.Context) (int64, error) {
+	tag, err := db.Pool.Exec(
+		ctx,
+		`DELETE FROM course_task_marks
+		 USING course_tasks, courses
+		 WHERE course_tasks.id = course_task_marks.course_task_id
+		   AND courses.id = course_tasks.course_id
+		   AND course_task_marks.mark_date < (now() AT TIME ZONE courses.timezone)::date - $1::int`,
+		MarkRetentionDays,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
+}
+
+// CleanUpOldMarks is the job the server runs. It deletes the old marks of both kinds and says so in
+// the log when it has deleted any. A problem with one kind is logged and never stops the other kind
+// or the server.
 func CleanUpOldMarks(ctx context.Context) {
-	deleted, err := DeleteOldTaskMarks(ctx)
+	var deleted int64
+
+	holeMarks, err := DeleteOldTaskMarks(ctx)
 	if err != nil {
 		log.Printf("error cleaning up old marks: %v", err)
-		return
 	}
+	deleted += holeMarks
+
+	courseTaskMarks, err := DeleteOldCourseTaskMarks(ctx)
+	if err != nil {
+		log.Printf("error cleaning up old course task marks: %v", err)
+	}
+	deleted += courseTaskMarks
+
 	if deleted > 0 {
 		log.Printf("deleted %d marks older than %d days", deleted, MarkRetentionDays)
 	}

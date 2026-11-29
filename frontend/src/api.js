@@ -121,6 +121,22 @@ export const api = {
       method: 'DELETE',
     }),
 
+  // The club's course tasks, such as mowing and edging, with today's marks and the club's date
+  getCourseTasks: () => request('/api/course-tasks'),
+
+  // Checks a course task off, or sets it aside. status is done or not_today.
+  setCourseTaskMark: (taskId, status) =>
+    request(`/api/course-task-marks/${encodeURIComponent(taskId)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ status }),
+    }),
+
+  // Takes a course task mark back. Taking back a task nobody marked is not an error.
+  clearCourseTaskMark: (taskId) =>
+    request(`/api/course-task-marks/${encodeURIComponent(taskId)}`, {
+      method: 'DELETE',
+    }),
+
   getEquipment: () => request('/api/equipment'),
 
   updateEquipmentStatus: (id, status) =>

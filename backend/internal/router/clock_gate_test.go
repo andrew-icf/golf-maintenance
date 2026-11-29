@@ -33,6 +33,8 @@ var gatedRoutes = []gateRequest{
 	{"view hole marks", http.MethodGet, "/api/holes/" + nonexistentID + "/marks", ""},
 	{"mark a task", http.MethodPut, "/api/marks/" + nonexistentID + "/" + nonexistentID, `{"status":"done"}`},
 	{"undo a mark", http.MethodDelete, "/api/marks/" + nonexistentID + "/" + nonexistentID, ""},
+	{"mark a course task", http.MethodPut, "/api/course-task-marks/" + nonexistentID, `{"status":"done"}`},
+	{"undo a course task mark", http.MethodDelete, "/api/course-task-marks/" + nonexistentID, ""},
 	{"view the schedule", http.MethodGet, "/api/schedule", ""},
 	{"view the roster", http.MethodGet, "/api/roster", ""},
 }

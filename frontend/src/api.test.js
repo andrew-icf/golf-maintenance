@@ -58,6 +58,47 @@ const CLEAR_MARK_FAILURES = [
   { label: 'an id that is not an id', status: 400, message: 'invalid feature id' },
 ]
 
+const COURSE_TASK_ID = 'course-task-mowing'
+
+const COURSE_TASK_MARK = {
+  task_id: COURSE_TASK_ID,
+  status: 'done',
+  user_id: 'user-luke',
+  user_name: 'Luke Skywalker',
+  marked_at: '2026-11-28T12:48:00Z',
+}
+const COURSE_TASKS = {
+  date: '2026-11-28',
+  tasks: [
+    {
+      id: COURSE_TASK_ID,
+      code: 'mowing',
+      name: 'Mowing',
+      allowed_job_titles: ['landscaper', 'greenskeeper'],
+      position: 1,
+    },
+  ],
+  marks: [COURSE_TASK_MARK],
+}
+
+const GET_COURSE_TASKS_FAILURES = [
+  { label: 'a club with no course', status: 404, message: 'course not found' },
+  { label: 'a server error', status: 500, message: 'could not fetch course tasks' },
+]
+
+const SET_COURSE_TASK_MARK_FAILURES = [
+  { label: 'a task someone already marked the other way', status: 409, message: 'already marked, undo it first' },
+  { label: 'a person who may not check the task', status: 403, message: 'you are not allowed to check this task' },
+  { label: 'a task that does not exist', status: 404, message: 'task not found' },
+  { label: 'a status the server does not accept', status: 400, message: 'status must be done or not_today' },
+]
+
+const CLEAR_COURSE_TASK_MARK_FAILURES = [
+  { label: 'a person who may not check the task', status: 403, message: 'you are not allowed to check this task' },
+  { label: 'a task that does not exist', status: 404, message: 'task not found' },
+  { label: 'an id that is not an id', status: 400, message: 'invalid task id' },
+]
+
 // Requests of different kinds, which must all be treated alike when the server refuses them
 const REFUSED_REQUESTS = [
   { name: 'getCourse', call: () => api.getCourse() },
@@ -67,6 +108,9 @@ const REFUSED_REQUESTS = [
   { name: 'getHoleMarks', call: () => api.getHoleMarks(HOLE_ID) },
   { name: 'setTaskMark', call: () => api.setTaskMark(FEATURE_ID, TASK_ID, 'done') },
   { name: 'clearTaskMark', call: () => api.clearTaskMark(FEATURE_ID, TASK_ID) },
+  { name: 'getCourseTasks', call: () => api.getCourseTasks() },
+  { name: 'setCourseTaskMark', call: () => api.setCourseTaskMark(COURSE_TASK_ID, 'done') },
+  { name: 'clearCourseTaskMark', call: () => api.clearCourseTaskMark(COURSE_TASK_ID) },
 ]
 
 // Scenarios
@@ -401,6 +445,139 @@ describe('api', () => {
         respondWith(failedResponse(status, `${message}\n`))
 
         const failure = await failureOf(() => api.clearTaskMark(FEATURE_ID, TASK_ID))
+
+        expect(failure).toBeInstanceOf(ApiError)
+        expect(failure.status).toBe(status)
+        expect(failure.message).toBe(message)
+        expect(handler).not.toHaveBeenCalled()
+      }
+    )
+  })
+
+  describe('getCourseTasks', () => {
+    it('asks for the course tasks with a GET and the session cookie', async () => {
+      respondWith(okResponse(COURSE_TASKS))
+
+      await api.getCourseTasks()
+
+      const [, options] = fetchMock.mock.calls[0]
+      expect(calledUrl().pathname).toBe('/api/course-tasks')
+      expect(options.method).toBeUndefined()
+      expect(options.credentials).toBe('include')
+    })
+
+    it('gives back what the server sent', async () => {
+      respondWith(okResponse(COURSE_TASKS))
+
+      await expect(api.getCourseTasks()).resolves.toEqual(COURSE_TASKS)
+    })
+
+    it('announces clock in required, like the other work routes', async () => {
+      const handler = vi.fn()
+      setClockInRequiredHandler(handler)
+      respondWithClockInRequired()
+
+      await failureOf(() => api.getCourseTasks())
+
+      expect(handler).toHaveBeenCalledTimes(1)
+    })
+
+    it.each(GET_COURSE_TASKS_FAILURES)(
+      'fails with the status and the words of $label, without calling it a clock-in problem',
+      async ({ status, message }) => {
+        const handler = vi.fn()
+        setClockInRequiredHandler(handler)
+        respondWith(failedResponse(status, `${message}\n`))
+
+        const failure = await failureOf(() => api.getCourseTasks())
+
+        expect(failure).toBeInstanceOf(ApiError)
+        expect(failure.status).toBe(status)
+        expect(failure.message).toBe(message)
+        expect(handler).not.toHaveBeenCalled()
+      }
+    )
+  })
+
+  describe('setCourseTaskMark', () => {
+    it.each(MARK_STATUSES)('sends a PUT with the status %s', async (status) => {
+      respondWith(okResponse({ ...COURSE_TASK_MARK, status }))
+
+      await api.setCourseTaskMark(COURSE_TASK_ID, status)
+
+      const [, options] = fetchMock.mock.calls[0]
+      expect(calledUrl().pathname).toBe(`/api/course-task-marks/${COURSE_TASK_ID}`)
+      expect(options.method).toBe('PUT')
+      expect(options.credentials).toBe('include')
+      expect(JSON.parse(options.body)).toEqual({ status })
+    })
+
+    it('gives back the mark the server saved', async () => {
+      respondWith(okResponse(COURSE_TASK_MARK))
+
+      await expect(api.setCourseTaskMark(COURSE_TASK_ID, 'done')).resolves.toEqual(COURSE_TASK_MARK)
+    })
+
+    it('encodes the task id so it cannot change the route', async () => {
+      respondWith(okResponse(COURSE_TASK_MARK))
+
+      await api.setCourseTaskMark(AWKWARD_ID, 'done')
+
+      expect(calledUrl().pathname).toBe(`/api/course-task-marks/${ENCODED_AWKWARD_ID}`)
+    })
+
+    it.each(SET_COURSE_TASK_MARK_FAILURES)(
+      'fails with the status and the words of $label, without calling it a clock-in problem',
+      async ({ status, message }) => {
+        const handler = vi.fn()
+        setClockInRequiredHandler(handler)
+        respondWith(failedResponse(status, `${message}\n`))
+
+        const failure = await failureOf(() => api.setCourseTaskMark(COURSE_TASK_ID, 'done'))
+
+        expect(failure).toBeInstanceOf(ApiError)
+        expect(failure.status).toBe(status)
+        expect(failure.message).toBe(message)
+        expect(handler).not.toHaveBeenCalled()
+      }
+    )
+  })
+
+  describe('clearCourseTaskMark', () => {
+    it('sends a DELETE with no body and the session cookie', async () => {
+      respondWith(noContentResponse())
+
+      await api.clearCourseTaskMark(COURSE_TASK_ID)
+
+      const [, options] = fetchMock.mock.calls[0]
+      expect(calledUrl().pathname).toBe(`/api/course-task-marks/${COURSE_TASK_ID}`)
+      expect(options.method).toBe('DELETE')
+      expect(options.body).toBeUndefined()
+      expect(options.credentials).toBe('include')
+    })
+
+    it('gives back nothing when the server answers with no content', async () => {
+      respondWith(noContentResponse())
+
+      await expect(api.clearCourseTaskMark(COURSE_TASK_ID)).resolves.toBeNull()
+    })
+
+    it('encodes the task id so it cannot change the route', async () => {
+      respondWith(noContentResponse())
+
+      await api.clearCourseTaskMark(AWKWARD_ID)
+
+      expect(calledUrl().pathname).toBe(`/api/course-task-marks/${ENCODED_AWKWARD_ID}`)
+    })
+
+    it.each(CLEAR_COURSE_TASK_MARK_FAILURES)(
+      'fails with the status and the words of $label, without calling it a clock-in problem',
+      async ({ status, message }) => {
+        const handler = vi.fn()
+        setClockInRequiredHandler(handler)
+        respondWith(failedResponse(status, `${message}\n`))
+
+        const failure = await failureOf(() => api.clearCourseTaskMark(COURSE_TASK_ID))
 
         expect(failure).toBeInstanceOf(ApiError)
         expect(failure.status).toBe(status)

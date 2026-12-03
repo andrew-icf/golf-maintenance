@@ -8,14 +8,14 @@ The build order for Golf Maintenance. Decisions behind each step are in `docs/DE
 - Every new endpoint gets a gate decision when it is built: open, gated, or admin-only (DECISIONS section 3).
 - Work one step at a time.
 
-Last updated: 2026-11-18.
+Last updated: 2026-12-03.
 
 ## Current state
 
-- Frontend: **1500 tests in 52 files**. Lint shows two accepted warnings, both `react(set-state-in-effect)`: one in `AuthContext.jsx` and one in `useHoleMarks.js`. Each loads data when something opens and sets state after the answer arrives.
-- Backend: **613 router tests, 19 auth tests, and 4 jobs tests** (`go test -count=1 -p 1 -coverpkg=./...` is what CI runs, and `go test -count=1 -p 1 ./...` from `backend/` is the quick check).
-- Last finished: step 9 (the checklist goes live).
-- In progress: nothing. Next is step 10, on a new branch.
+- Frontend: **1590 tests in 55 files**. Lint shows two accepted warnings, both `react(set-state-in-effect)`: one in `AuthContext.jsx` and one in `useMarksEngine.js`. Each loads data when something opens and sets state after the answer arrives.
+- Backend: **678 router tests, 19 auth tests, and 4 jobs tests** (`go test -count=1 -p 1 -coverpkg=./...` is what CI runs, and `go test -count=1 -p 1 ./...` from `backend/` is the quick check).
+- Last finished: step 10 (course tasks).
+- In progress: nothing. Next is step 11, on a new branch.
 
 ---
 
@@ -93,18 +93,29 @@ Last updated: 2026-11-18.
 | 9-6 | `HoleChecklist`: loads and saves through the hook, holds the checklist back until the marks arrive, says which day the checks are for, and notes that the people under Responsible today are samples |
 | 9-7 | The hole page uses it. The preview, its sample marks, the code that worked out marks on the page, and the preview notice are gone |
 
+### Step 10: Course tasks
+| Sub-step | What |
+|---|---|
+| 10-1 | `course_tasks` and `course_task_marks` tables (the club's course-wide tasks, who may check each, and one mark per task per day). The default list is a seed file, `backend/seed/default_course_tasks.sql`, safe to rerun: Mowing, Edging, Wear Repair, Irrigation management, Gardening, Pruning, General Clean up, and Garbage, each for landscapers and greenskeepers. Database-rule tests, and tests that run the seed file for real |
+| 10-2 | `GET /api/course-tasks`, gated like the course (admins exempt): the club's date, the tasks in order with the job titles that may check each, and today's marks, in one answer. It is in the clock gate tests |
+| 10-3 | `PUT` and `DELETE /api/course-task-marks/{taskId}`, gated: check a task, set it aside, or undo, with the same rules as a hole's marks (the first tap wins and the other status is a 409, undo is never an error, no backdating, the club's own day). The permission rule from step 8 is reused as it is, and every job title is tested |
+| 10-4 | The daily cleanup also deletes course task marks past 14 days, in the same run (`jobs.DeleteOldCourseTaskMarks`). A problem with one kind of mark never stops the other |
+| 10-5 | The API client: `getCourseTasks`, `setCourseTaskMark`, and `clearCourseTaskMark` |
+| 10-6 | The shared part of `useHoleMarks` (load state, newest answer wins, rows that are saving, the message about the last tap, retry, and the reload after each tap) moved into `useMarksEngine`, with no change to the hole page, and `useCourseTaskMarks` on top of it |
+| 10-7 | A Course tasks block on the Course page, below the courses and above the amenities, using the same rows as a hole's checklist. `courseTaskRows.js` builds the rows and matches marks to them, and `ChecklistProgress` takes an optional title, wording, and heading level, defaulting to the hole's |
+
 ### Small fixes along the way
 - Curl cookie files stopped being tracked and are ignored.
 - The side nav became a strip across the top on phones and upright tablets.
 
 ### Step 20: Tests for the equipment endpoints (done out of order)
-Done ahead of steps 10 to 19 as part of batch 1 of `docs/test-audit.md` (the backend gap tests), with the owner's approval. Both equipment endpoints are covered: `GET /api/equipment` (sorted by label, an empty list is `[]`) and `PUT /api/equipment/{id}` (each allowed status, the status allowlist, a bad body, an unknown id). The same batch added tests for creating shifts, logout, login's required fields, and CORS.
+Done ahead of steps 11 to 19 as part of batch 1 of `docs/test-audit.md` (the backend gap tests), with the owner's approval. Both equipment endpoints are covered: `GET /api/equipment` (sorted by label, an empty list is `[]`) and `PUT /api/equipment/{id}` (each allowed status, the status allowlist, a bad body, an unknown id). The same batch added tests for creating shifts, logout, login's required fields, and CORS.
 
 ---
 
-## Next: Step 10, course tasks
+## Next: Step 11, assignments
 
-A "Course tasks" block on the Course page for the landscaper's course-wide tasks (DECISIONS 7.1). It can start with the placeholder tasks, gardening, weed whacking, and clean up, and take the real list when it is ready. The sub-steps are planned when the step starts.
+Operator duties for the whole club (a standing person plus a one-day change, may be unassigned, may be several people) and greenskeepers per hole, with Front, Back, and whole-course shortcuts (DECISIONS section 8). It replaces the sample people under Responsible today, and it is where landscapers can be listed for the course tasks. The `duties` table already exists. The sub-steps are planned when the step starts.
 
 ---
 
@@ -112,18 +123,17 @@ A "Course tasks" block on the Course page for the landscaper's course-wide tasks
 
 | Step | What | Notes |
 |---|---|---|
-| 11 | Assignments: operator duties for the whole club (a standing person plus a one-day change, may be unassigned, may be several people) and greenskeepers per hole, with Front, Back, and whole-course shortcuts | Replaces the sample people under Responsible today. The `duties` table already exists |
 | 12 | Hole status: automatic and manual completion, the "Not completed" chip as the control, and progress counts on the hole cards | DECISIONS 7.5. Computed from the marks |
 | 13 | Pin rotation and the diagram: nine fixed patterns, a club-wide day count, one place to restart it, and the "Pin today" tile | DECISIONS 9 |
 | 14 | Green mow direction: the club-wide rotation and the clock-face drawing | Needs the open questions in DECISIONS 16 answered first |
 | 15 | The notes block as a placeholder | Real notes are in step 16 |
-| 16 | Admin editors: the task list and duties (names, who may check, order), hole features (including bunker counts and feature on/off), the club's timezone, and the **weekly planner** (tick tasks per day, copy to next week). Real notes and photos with file storage. Hole images and tee sets | The biggest step. It will be split into sub-steps when it starts. The tables already exist (step 7). It must also stop `default_tasks.sql` from overwriting the superintendent's edits, so that rerunning it only creates a missing list |
+| 16 | Admin editors: the task list and duties (names, who may check, order), the course tasks, hole features (including bunker counts and feature on/off), the club's timezone, and the **weekly planner** (tick tasks per day, copy to next week). Real notes and photos with file storage. Hole images and tee sets | The biggest step. It will be split into sub-steps when it starts. The tables already exist (steps 7 and 10). It must also stop `default_tasks.sql` and `default_course_tasks.sql` from overwriting the superintendent's edits, so that rerunning either only creates a missing list |
 | 17 | Remove the old flat `holes` list from the API, the Go models, and the frontend | |
-| 18 | Finish the README refresh: the testing commands, an API table (including the `features` list on the `GET /api/course` row, `GET /api/hole-tasks`, and the three marks routes), prerequisites, and the project structure | Partly done: the README links to `docs/DECISIONS.md` and `docs/ROADMAP.md`, and the product decisions and feature order were removed from it |
+| 18 | Finish the README refresh: the testing commands, an API table (including the `features` list on the `GET /api/course` row, `GET /api/hole-tasks`, the three hole marks routes, `GET /api/course-tasks`, and the two course task marks routes), prerequisites, and the project structure | Partly done: the README links to `docs/DECISIONS.md` and `docs/ROADMAP.md`, and the product decisions and feature order were removed from it |
 | 19 | Automatic log-out after inactivity, for shared tablets | A PIN or badge login is parked |
 | 21 | A hamburger menu in the top bar for the clock status, clock in and out, change password, and log out | The top bar has five things in it and wraps badly on a phone |
 | 22 | An admin board: all 27 holes at a glance, who is behind, and which duties are done | The hole cards on the Course page are the first version. Looking at past days is not built yet (DECISIONS 15) |
-| 23 | Optional cleanup, audit batch 2 of `docs/test-audit.md`: one table-driven test covering all 18 `api.js` wrappers, including the eight that no test calls today | Not pressing. Do when convenient. The three marks calls are already covered in `api.test.js` |
+| 23 | Optional cleanup, audit batch 2 of `docs/test-audit.md`: one table-driven test covering all `api.js` wrappers, including the ones that no test calls today | Not pressing. Do when convenient. The marks calls and the course task calls are already covered in `api.test.js` |
 | 24 | Optional cleanup, audit batches 3 through 6 of `docs/test-audit.md`: remove the cross-layer duplicate tests that cover the same behavior in more than one layer, for clarity rather than speed | Not pressing. Do when convenient |
 
 ---
@@ -139,7 +149,11 @@ A "Course tasks" block on the Course page for the landscaper's course-wide tasks
 - Share one "clocked in" helper between `/me` and the gate. They each run their own query.
 - Move the schedule, the clock, and the times shown on checks onto the club's timezone too. Only the checklist's day follows `courses.timezone` today, and the rest use the device's clock.
 - After the server refuses a check because the person may not make it, the page could ask who is logged in again. A second login in another window of the same browser replaces the session, and the first window keeps showing the earlier person until it is reloaded. This does not happen with one person to a tablet.
-- Scope queries by `course_id`.
+- Scope queries by `course_id`. `GET /api/course` and `GET /api/course-tasks` both take the first row of `courses`.
+- Let a course task link to an amenity (a nullable column when the real list needs it). Not built.
+- `useMarksEngine`, `useHoleMarks`, and `useCourseTaskMarks` sit in `features/hole/checklist/`, next to the rows the Course page also uses. If more pages share them, move the shared parts to a common folder (ask before renaming files).
+- Deliberate break checks (`AGENTS.md`) have not been run for steps 6 to 8, and not as a batch for step 10. Do them in one pass.
+- The Go coverage floor is 70% and today is 71.0% locally, so there is little headroom. When it gets close, add tests for the 500 paths in the handlers and never lower the floor.
 - Look at `login_test.go` and `router_test.go` for repeated setup.
 - An optional warning for overlapping or very long shifts.
 - Decide about the dev seed and the admin. The dev database has an admin, `test@example.com` (a superintendent), but it was made by hand, and `dev_seed.sql` creates no admin, so a fresh setup has none. Either the seed creates an admin, with a known password and a Star Wars name, or `DECISIONS.md` section 14 says a hand-made admin is the way.

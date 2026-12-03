@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../../api'
 import { AmenityList } from './AmenityList'
 import { LayoutSection } from './LayoutSection'
+import { CourseTasks } from './CourseTasks'
 import { buildHoleLabels } from './courseLayout'
 import './CourseView.css'
 
@@ -30,6 +31,7 @@ export function CourseView() {
 
   return (
     <div className="course-view">
+      <CourseTasks />
       { layouts.length === 0 ? (
         <p className="status">No courses set up yet.</p>
       ) : (

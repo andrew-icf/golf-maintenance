@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildCourseTaskItems, courseMarksFromServer } from './courseTasks'
+import { buildCourseTaskItems, courseMarksFromServer } from './courseTaskRows'
 
 const MOWING_TASK = {
   id: 'course-task-mowing',

@@ -1,0 +1,32 @@
+.course-tasks-date {
+  margin: 0;
+  padding: 0 20px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #4d7a55;
+}
+
+.course-tasks-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.course-tasks-retry {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #dce8d7;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #17341c;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.course-tasks-retry:focus-visible {
+  outline: 3px solid #17341c;
+  outline-offset: 2px;
+}

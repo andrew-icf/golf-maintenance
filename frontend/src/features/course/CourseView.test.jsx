@@ -219,12 +219,15 @@ describe('CourseView', () => {
     })
   })
     describe('course tasks', () => {
-    it('shows the course tasks above the courses once the course has loaded', async () => {
+    it('shows the course tasks after the courses and before the amenities', async () => {
       const { container } = await renderLoadedView(THREE_NINE_PAGE)
 
       const block = screen.getByText(COURSE_TASKS_STUB_TEXT)
-      const firstHoleCard = container.querySelector('.hole-card')
-      expect(block.compareDocumentPosition(firstHoleCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      const holeCards = container.querySelectorAll('.hole-card')
+      const lastHoleCard = holeCards[holeCards.length - 1]
+      const amenitiesHeading = screen.getByRole('heading', { level: 2, name: 'Amenities' })
+      expect(lastHoleCard.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(block.compareDocumentPosition(amenitiesHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
 
     it('still shows them when there are no courses set up', async () => {

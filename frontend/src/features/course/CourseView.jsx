@@ -31,7 +31,6 @@ export function CourseView() {
 
   return (
     <div className="course-view">
-      <CourseTasks />
       { layouts.length === 0 ? (
         <p className="status">No courses set up yet.</p>
       ) : (
@@ -39,6 +38,7 @@ export function CourseView() {
           <LayoutSection key={ layout.id } layout={ layout } layoutCount={ layouts.length } />
         ))
       )}
+      <CourseTasks />
       <AmenityList amenities={ amenities } holeLabels={ holeLabels } />
     </div>
   )

@@ -6,7 +6,7 @@ The product and engineering decisions for Golf Maintenance. **This file is the s
 - **To change a decision:** edit it here, add a line to the change log at the bottom, and update the code and tests in the same commit. Never quietly build something that contradicts a decision. Ask first.
 - The build order lives in `docs/ROADMAP.md`. Commands, coding conventions, and testing rules live in `AGENTS.md`.
 
-Last updated: 2026-11-18.
+Last updated: 2026-12-03.
 
 ---
 
@@ -38,7 +38,7 @@ Information about you and your own time stays open before you clock in. **Work i
 | Kind | Endpoints | Rule |
 |---|---|---|
 | Open (any logged-in person) | `GET /me`, `GET /api/my-schedule`, `POST /clock-in`, `POST /clock-out`, `POST /api/change-password` | On or off the clock |
-| Gated (staff must be clocked in) | `GET /api/course`, `GET /api/hole-tasks`, `GET /api/holes/{holeId}/marks`, `PUT /api/marks/{featureId}/{taskId}`, `DELETE /api/marks/{featureId}/{taskId}`, `GET /api/equipment`, `PUT /api/equipment/{id}`, `GET /api/schedule`, `GET /api/roster` | 403 `clock in required` otherwise |
+| Gated (staff must be clocked in) | `GET /api/course`, `GET /api/hole-tasks`, `GET /api/holes/{holeId}/marks`, `PUT /api/marks/{featureId}/{taskId}`, `DELETE /api/marks/{featureId}/{taskId}`, `GET /api/course-tasks`, `PUT /api/course-task-marks/{taskId}`, `DELETE /api/course-task-marks/{taskId}`, `GET /api/equipment`, `PUT /api/equipment/{id}`, `GET /api/schedule`, `GET /api/roster` | 403 `clock in required` otherwise |
 | Admin-only | creating users, creating, repeating, editing, and deleting shifts | 403 for staff, and admins are never held at the gate |
 
 - "Clocked in" means a `clock_entries` row with `clock_out IS NULL`. A forgotten clock-out still counts as clocked in (the fix is parked, section 15).
@@ -125,7 +125,7 @@ Seeded from Prince Waikiki. G is greenskeeper and O is operator. The duty is who
 - **Areas and sections are not stored.** They follow from a task's feature type. The tee box and the par 3 tee box each get a section under the Tee box area, a bunker's section is "Bunker N" by its own position, and everything else has none.
 - **The default list is `backend/seed/default_tasks.sql`,** safe to rerun and run by hand like the other seeds. Rerunning it puts the tasks and duties it lists back to these defaults, so it must not be rerun once the superintendent can edit them (roadmap step 16).
 - **`GET /api/hole-tasks`** sends the duties and the tasks in order. It is gated (section 3).
-- **Landscaper tasks are course-wide**, not per hole (placeholders: gardening, weed whacking, clean up; the real list is to come). They belong to the whole course, like flowers and bushes around the clubhouse, and may link to an amenity. They get their own "Course tasks" block on the Course page (roadmap step 10).
+- **Landscaper tasks are course-wide**, not per hole. They belong to the whole course, like flowers and bushes around the clubhouse. They have their own "Course tasks" block on the Course page, built in roadmap step 10 (section 7.7). A link to an amenity is not built.
 - The club keeps **one task list** attached to feature types. Admins edit it from the app (roadmap step 16) and staff cannot. A new club starts from this default list.
 
 ### 7.2 Which tasks are on for a day (Decided)
@@ -177,6 +177,18 @@ Seeded from Prince Waikiki. G is greenskeeper and O is operator. The duty is who
 - **The checklist is live (roadmap step 9).** It holds back until the hole's marks arrive, since a page of empty boxes would look like nothing was done. A tap shows Saving… on that row, which cannot be tapped again, and when the server has answered the page reloads the hole's marks, so what is shown is always what the server says. A short message appears on the row, with a Dismiss button, if someone else got there first (naming them), if the person may not check the task, or if it did not save. If the marks cannot be loaded the page says so, with a Try again button. When to reload is in section 7.4.
 - **The people under Responsible today are still samples,** with a note saying so, until roadmap step 11.
 
+### 7.7 Course tasks (Built, roadmap step 10)
+
+Course-wide tasks that belong to the whole club, not to a hole: mowing the grounds, edging, gardening, and so on. Landscapers and greenskeepers check them.
+
+- **The list lives in two tables.** `course_tasks` has a short code (lowercase letters, digits, and underscores, starting with a letter), a name, the job titles that may check it, and an order. The job titles may not be an empty list here, and a code is unique within a course. `course_task_marks` holds one mark per task per day, with its status, who made it, and when. A mark goes when its task goes, and a person who has marked something cannot be deleted.
+- **The default list is `backend/seed/default_course_tasks.sql`,** safe to rerun and run by hand like the other seeds. In order: Mowing, Edging, Wear Repair, Irrigation management, Gardening, Pruning, General Clean up, and Garbage, each for landscapers and greenskeepers. It adds the list to every course. Like `default_tasks.sql`, rerunning it puts the tasks back to these defaults, so it must not be rerun once the superintendent can edit them (roadmap step 16).
+- **Who may check:** anyone whose job title is on the task's list, and admins. This is the same rule as a hole's tasks (section 7.3), and the server uses the same code for it. Everyone sees every task, and a person who may not check one sees it dimmed with a lock.
+- **The marks work like a hole's marks** (section 7.4), for the same reasons: the first tap wins, the other status is a 409 ("already marked, undo it first"), undo is never an error, there is no backdating, and the day is the club's own, worked out in SQL from the course's timezone. A mark is deleted once its day is more than 14 days behind the club's today, in the same daily cleanup as a hole's marks (section 12).
+- **The routes** (all gated, section 3): `GET /api/course-tasks` sends the club's date, the tasks in order with the job titles that may check each, and today's marks, each with who made it and when, all in one answer. `PUT /api/course-task-marks/{taskId}` takes `{"status": "done"}` or `{"status": "not_today"}` and answers with the mark. `DELETE` on the same path undoes it. A malformed id is a 400, an unknown task is a 404, and a bad status is a 400. Like `GET /api/course`, the list takes the first course in the table (backlog: scope queries by `course_id`).
+- **The page** shows a Course tasks block on the Course page, below the courses and above the amenities, with the same rows as a hole's checklist (Saving…, a short message with Dismiss, and Try again if the list cannot be loaded). It loads when the page opens and after each of the person's own taps, with no timer, like a hole's marks. The shared loading logic is `useMarksEngine`, with `useHoleMarks` and `useCourseTaskMarks` on top of it.
+- **The real task list is still to come.** The default list is a starting point from the club, and admins will edit it in roadmap step 16.
+
 ## 8. Duties and who is responsible
 
 - **Duties** group tasks by who is answerable: Greenskeeper tasks, Bunkers, Greens (mowing), Rolling, Spraying (the chemical work), Rough, and Tees and fairways. They are stored in the `duties` table (section 7.1).
@@ -211,7 +223,7 @@ Seeded from Prince Waikiki. G is greenskeeper and O is operator. The duty is who
 ## 12. Retention
 
 - **14 days** for daily checklists, notes, and photos, then they are deleted automatically.
-- **For checklist marks this is built.** A mark is deleted once its day is more than 14 days behind the club's today, so a mark from exactly 14 days ago is still kept. The server does it when it starts and then once a day (section 14). Notes and photos will follow the same 14 days when they exist.
+- **For checklist marks this is built.** A mark is deleted once its day is more than 14 days behind the club's today, so a mark from exactly 14 days ago is still kept. The server does it when it starts and then once a day (section 14). **Course task marks follow the same rule** (section 7.7), in the same daily run. Notes and photos will follow the same 14 days when they exist.
 - Clock and schedule records are separate. They may have legal retention rules, so check with the club and payroll before deleting anything.
 
 ## 13. Layout and devices (Built)
@@ -229,11 +241,11 @@ Seeded from Prince Waikiki. G is greenskeeper and O is operator. The duty is who
 - **Backend tests.** Every test starts with exactly one of `setUpStaff`, `setUpClockedInStaff`, or `setUpAdmin`, because each wipes the database. Suites run with `-p 1` because they share one database. A new table is added to the `TRUNCATE` list in `testutil.SetupTestDB`.
 - **Migrations are applied to both databases** (`golf_maintenance` and `golf_maintenance_test`).
 - **The club's day is worked out in SQL from the course's timezone,** never with `CURRENT_DATE` or the server's clock, because the database runs in UTC. The tests build their dates the same way, so they do not depend on when they are run.
-- **Background jobs live in `backend/internal/jobs`.** `RunEvery` runs a job once at startup and then on an interval until it is stopped, and `main.go` uses it for the 14-day mark cleanup, once a day. A job logs its problems and never stops the server. Clearing expired sessions can use the same runner.
+- **Background jobs live in `backend/internal/jobs`.** `RunEvery` runs a job once at startup and then on an interval until it is stopped, and `main.go` uses it for the 14-day mark cleanup, once a day. The cleanup deletes old hole marks and old course task marks in one run, and a problem with one kind never stops the other. A job logs its problems and never stops the server. Clearing expired sessions can use the same runner.
 - **Secrets stay out of git.** `.env` files and curl cookie files are ignored. Curl cookie jars go in `/tmp`. The cookie files were once tracked and are not anymore.
 - **File names.** Never two files whose names differ only by capitalization. macOS ignores case, and Vite resolves the wrong file.
-- **Errors.** A failed API request throws an error that carries its status. Two lint warnings are accepted, both `react(set-state-in-effect)`: `AuthContext.jsx` and `useHoleMarks.js`. Each loads data when something opens and sets state only after the answer arrives, which is what an effect is for, and every way of quieting the warning makes the code worse.
-- **Dev data.** `backend/seed/dev_seed.sql` makes 21 staff (20 Star Wars crew and a landscaper, `newstaffer@example.com`, all with the password `password123`) and no admin. `backend/seed/dev_course.sql` makes Prince Waikiki, and `backend/seed/dev_bunkers.sql` gives its holes placeholder bunkers and must run after it. `backend/seed/default_tasks.sql` loads the default duties and tasks and can run at any time. The dev database also has an admin, `test@example.com`, that was made by hand and that the seeds do not create (see section 16).
+- **Errors.** A failed API request throws an error that carries its status. Two lint warnings are accepted, both `react(set-state-in-effect)`: `AuthContext.jsx` and `useMarksEngine.js` (the loading logic that `useHoleMarks` and `useCourseTaskMarks` share). Each loads data when something opens and sets state only after the answer arrives, which is what an effect is for, and every way of quieting the warning makes the code worse.
+- **Dev data.** `backend/seed/dev_seed.sql` makes 21 staff (20 Star Wars crew and a landscaper, `newstaffer@example.com`, all with the password `password123`) and no admin. `backend/seed/dev_course.sql` makes Prince Waikiki, and `backend/seed/dev_bunkers.sql` gives its holes placeholder bunkers and must run after it. `backend/seed/default_tasks.sql` loads the default duties and hole tasks and `backend/seed/default_course_tasks.sql` loads the default course tasks, and both can run at any time. The dev database also has an admin, `test@example.com`, that was made by hand and that the seeds do not create (see section 16).
 - Security headers such as `X-Content-Type-Options: nosniff` on every response are on the deployment list.
 
 ## 15. Parked (decided to do later)
@@ -249,7 +261,7 @@ Seeded from Prince Waikiki. G is greenskeeper and O is operator. The duty is who
 - A short PIN or badge login for shared tablets, and an automatic log-out after inactivity (roadmap step 19).
 - Hole images: whether on the details page only (recommended, since nine-across cards are too small) or on the cards, and where they come from (club photos, drawn shapes, or none).
 - A history of who marked and undid what on the checklist, and looking at past days' checklists (the admin board in step 22 may want them). Neither is built, since only the latest state of each mark is kept (section 7.4).
-- A page picking up other tablets' checks by itself, with a timer or when the tab regains focus. It was decided against for now (section 7.4), and it would be a small change inside `useHoleMarks` if it turns out to be a nuisance.
+- A page picking up other tablets' checks by itself, with a timer or when the tab regains focus. It was decided against for now (section 7.4), and it would be a small change inside `useMarksEngine` if it turns out to be a nuisance, and it would cover the hole page and the course tasks together.
 
 ## 16. Open questions
 
@@ -258,7 +270,7 @@ Seeded from Prince Waikiki. G is greenskeeper and O is operator. The duty is who
 - **Weekend cart signs:** do they stay on? The weekend example does not mention them.
 - **Green mow cycle:** after 11 to 5, does it go 12 to 6 (a 12-day cycle) or start over at 6 to 12 (a 6-day cycle)? And where on the hole page does it sit (a tap-to-open tile, a "Today's setup" strip, or a mini clock)?
 - **Real bunker counts** for all 27 holes.
-- **The real landscaper task list**, and which amenity each one belongs to, if any.
+- **The real course task list** (the default in section 7.7 is a starting point), and whether any task should link to an amenity. A link is not built.
 - **Who may edit tasks:** all three admin titles (the current assumption), or only the superintendent.
 - **Manual completion:** confirm that "the people listed on a hole's card, plus admins" is the right group.
 - **Hole images:** placement and source (section 15).
@@ -275,3 +287,4 @@ Seeded from Prince Waikiki. G is greenskeeper and O is operator. The duty is who
 - 2026-11-15: The task list moved into the database (roadmap step 7): `duties` and `hole_tasks` tables, the default list as `default_tasks.sql`, and `GET /api/hole-tasks`, which is gated. Areas and sections are worked out from a task's feature type, and Collect garbage moved into the Tee box section after Cleared.
 - 2026-11-17: The daily checklist backend (roadmap step 8): checklist marks are stored per task, feature, and day, and the server enforces who may check, with the first tap winning and a 409 for the other status. The checklist's day follows the course's timezone, Hawaii for now, and marks are deleted 14 days after their day. The three marks routes are gated.
 - 2026-11-18: The checklist went live (roadmap step 9): the hole page loads each hole's marks from the server and saves every check, not today, and undo through it, reloading the marks after each tap and not on a timer. The mark cleanup moved from every hour to once a day, and a second lint warning was accepted for loading marks when a hole opens.
+- 2026-12-03: Course tasks (roadmap step 10): the club's course-wide tasks for landscapers and greenskeepers, in `course_tasks` and `course_task_marks`, with the default list as `default_course_tasks.sql`. `GET /api/course-tasks` and the two course task marks routes are gated, and they follow the same rules as a hole's marks (section 7.7). The daily cleanup also deletes old course task marks. The shared marks loading moved into `useMarksEngine`, and the accepted lint warning moved there from `useHoleMarks.js`. The landscaper placeholder line in section 7.1 became section 7.7.

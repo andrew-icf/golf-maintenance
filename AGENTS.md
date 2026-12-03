@@ -44,6 +44,7 @@ docker exec -i golf-maintenance-db psql -U golfadmin -d golf_maintenance -v ON_E
 docker exec -i golf-maintenance-db psql -U golfadmin -d golf_maintenance -v ON_ERROR_STOP=1 < seed/dev_course.sql
 docker exec -i golf-maintenance-db psql -U golfadmin -d golf_maintenance -v ON_ERROR_STOP=1 < seed/dev_bunkers.sql   # after dev_course.sql, which rebuilds the holes and their bunkers
 docker exec -i golf-maintenance-db psql -U golfadmin -d golf_maintenance -v ON_ERROR_STOP=1 < seed/default_tasks.sql
+docker exec -i golf-maintenance-db psql -U golfadmin -d golf_maintenance -v ON_ERROR_STOP=1 < seed/default_course_tasks.sql
 ```
 
 Frontend, from `frontend/`:
@@ -70,9 +71,9 @@ Coverage floors leave room under today's numbers:
 
 | | Floor | Today |
 |---|---|---|
-| Go statements | 70% (`COVERAGE_FLOOR` in the workflow) | 72.4% locally (CI runs about 0.2 points lower, because `testutil` skips its `.env` loading there) |
-| Frontend statements | 95% (`thresholds` in `frontend/vite.config.js`) | 98.7% |
-| Frontend branches | 95% | 97.9% |
+| Go statements | 70% (`COVERAGE_FLOOR` in the workflow) | 71.0% locally (CI runs about 0.2 points lower, because `testutil` skips its `.env` loading there) |
+| Frontend statements | 95% (`thresholds` in `frontend/vite.config.js`) | 98.9% |
+| Frontend branches | 95% | 98.3% |
 
 Never lower a floor to get a change through.
 
@@ -96,7 +97,7 @@ The Read tool is denied `.env` files (see Agent tooling), and you must not print
   1. Public: `/health`, `/login`, `/logout`.
   2. `auth.RequireAuth` reads the `session_token` cookie, looks up `sessions`, and puts the user ID in context. Open routes (`/me`, `/api/my-schedule`, clock in/out, change password) sit here.
   3. `auth.RequireRole("admin")` for admin-only routes. Admins are never held at the clock gate.
-  4. `auth.RequireClockedIn` for work routes (course, hole tasks, equipment, schedule, roster): staff need an open `clock_entries` row, and admins are exempt. New work endpoints belong in this group.
+  4. `auth.RequireClockedIn` for work routes (course, hole tasks, marks, course tasks, equipment, schedule, roster): staff need an open `clock_entries` row, and admins are exempt. New work endpoints belong in this group.
 - `db.Pool` is a package-level `pgxpool`. Handlers write raw SQL against it directly, with no ORM and no repository layer.
 - Roles are derived from job titles in `models/job_title.go`, the single source of truth. The frontend labels in `frontend/src/constants/jobTitles.js` must stay in sync.
 - Migrations in `backend/migrations/` are never edited once they are on `main`. Add a new one.
@@ -108,13 +109,14 @@ The Read tool is denied `.env` files (see Agent tooling), and you must not print
 - `AuthContext` provides `user` and `loading`. `ProtectedRoute` and `components/layout/AppLayout` (side nav, top bar) wrap every logged-in route in `App.jsx`. `ClockGate` is the non-dismissible clock-in dialog.
 - The narrow-layout breakpoint lives in `AppLayout.css`, `SideNav.css`, and `TopBar.css`. Change all three together.
 - The hole checklist is built in `features/hole/checklist/checklistTasks.js` from two server lists: the hole's features (from `GET /api/course`) and the club's task list (from `GET /api/hole-tasks`). Areas and sections are worked out there from each task's feature type, and nothing about the task list is written in the code.
+- The Course page's Course tasks block works the same way with the course-wide list from `GET /api/course-tasks` (`features/course/CourseTasks.jsx`, with `courseTaskRows.js` building its rows). The hole page and the course tasks share the loading logic in `features/hole/checklist/useMarksEngine.js` (load state, newest answer wins, rows that are saving, the message about the last tap, and the reload after each tap), and `useHoleMarks` and `useCourseTaskMarks` are thin wrappers over it. Both use the same `ChecklistRow` and `ChecklistProgress`.
 
 ## Code style
 
 - Descriptive names: `event`, `user`, `holeGroup`, never `e`, `u`, or `candidate`. Go's `w`, `r`, and `t` are fine.
 - JSX braces get spaces inside: `{ user.name }`.
 - Test and dummy data use Star Wars names.
-- No Prettier. oxlint only. One accepted warning: `react(set-state-in-effect)` in `AuthContext.jsx`.
+- No Prettier. oxlint only. Two accepted warnings, both `react(set-state-in-effect)`: `AuthContext.jsx` and `useMarksEngine.js`.
 - CSS sits next to its component, features live in folders, and non-component JS files are lowercase camelCase.
 - Never two files whose names differ only by capitalization. macOS ignores case, and Vite then resolves the wrong file.
 - Weeks start on Sunday. Dates travel as `YYYY-MM-DD` strings and are only turned into dates in `features/schedule/scheduleDates.js`, from local calendar fields. Never `new Date('YYYY-MM-DD')`, which parses as UTC.

@@ -31,11 +31,14 @@ const { apiMock } = vi.hoisted(() => ({
 }))
 
 vi.mock('../../api', () => ({ api: apiMock }))
+// The course tasks block is tested on its own, so this page's tests only look at where it goes
+vi.mock('./CourseTasks', () => ({ CourseTasks: () => <p>Course tasks block</p> }))
 
 const LOADING_TEXT = 'Loading course...'
 const LOAD_ERROR_MESSAGE = 'could not fetch course'
 const NO_COURSES_TEXT = 'No courses set up yet.'
 const NO_AMENITIES_TEXT = 'No amenities yet.'
+const COURSE_TASKS_STUB_TEXT = 'Course tasks block'
 
 // Actions
 function renderView() {
@@ -213,6 +216,45 @@ describe('CourseView', () => {
 
       expect(screen.getByText(NO_COURSES_TEXT)).toBeInTheDocument()
       expect(screen.getByText(NO_AMENITIES_TEXT)).toBeInTheDocument()
+    })
+  })
+    describe('course tasks', () => {
+    it('shows the course tasks after the courses and before the amenities', async () => {
+      const { container } = await renderLoadedView(THREE_NINE_PAGE)
+
+      const block = screen.getByText(COURSE_TASKS_STUB_TEXT)
+      const holeCards = container.querySelectorAll('.hole-card')
+      const lastHoleCard = holeCards[holeCards.length - 1]
+      const amenitiesHeading = screen.getByRole('heading', { level: 2, name: 'Amenities' })
+      expect(lastHoleCard.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(block.compareDocumentPosition(amenitiesHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('still shows them when there are no courses set up', async () => {
+      await renderLoadedView(NO_COURSES_PAGE)
+
+      expect(screen.getByText(COURSE_TASKS_STUB_TEXT)).toBeInTheDocument()
+    })
+
+    it('does not show them while the course is loading', async () => {
+      const course = createDeferred()
+      apiMock.getCourse.mockReturnValue(course.promise)
+
+      renderView()
+
+      expect(screen.queryByText(COURSE_TASKS_STUB_TEXT)).not.toBeInTheDocument()
+      await act(async () => {
+        course.resolve(THREE_NINE_PAGE)
+      })
+    })
+
+    it('does not show them when the course fails to load', async () => {
+      apiMock.getCourse.mockRejectedValue(new Error(LOAD_ERROR_MESSAGE))
+
+      renderView()
+
+      await screen.findByText(LOAD_ERROR_MESSAGE)
+      expect(screen.queryByText(COURSE_TASKS_STUB_TEXT)).not.toBeInTheDocument()
     })
   })
 })

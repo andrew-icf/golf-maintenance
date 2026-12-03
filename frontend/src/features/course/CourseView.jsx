@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../../api'
 import { AmenityList } from './AmenityList'
 import { LayoutSection } from './LayoutSection'
+import { CourseTasks } from './CourseTasks'
 import { buildHoleLabels } from './courseLayout'
 import './CourseView.css'
 
@@ -37,6 +38,7 @@ export function CourseView() {
           <LayoutSection key={ layout.id } layout={ layout } layoutCount={ layouts.length } />
         ))
       )}
+      <CourseTasks />
       <AmenityList amenities={ amenities } holeLabels={ holeLabels } />
     </div>
   )

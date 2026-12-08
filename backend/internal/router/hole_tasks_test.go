@@ -48,32 +48,34 @@ type storedTask struct {
 // The default list, written out by hand so the seed file is checked against it
 var expectedDefaultDuties = []storedDuty{
 	{"greenskeeper", "Greenskeeper tasks", 1},
-	{"bunkers", "Bunkers", 2},
-	{"greens", "Greens", 3},
-	{"rolling", "Rolling", 4},
-	{"spraying", "Spraying", 5},
-	{"rough", "Rough", 6},
-	{"tees_and_fairways", "Tees and fairways", 7},
+	{"tees", "Tees", 2},
+	{"fairways", "Fairways", 3},
+	{"fairways_sprayed", "Fairways - sprayed", 4},
+	{"rough", "Rough", 5},
+	{"bunkers", "Bunkers", 6},
+	{"greens_mowed", "Greens - mowed", 7},
+	{"greens_rolled", "Greens - rolled", 8},
+	{"greens_sprayed", "Greens - sprayed", 9},
 }
 
 var expectedDefaultTasks = []storedTask{
 	{"tee-box-cleared", "tee_box", "Cleared", "greenskeeper", "greenskeeper", 1},
 	{"collect-garbage", "tee_box", "Collect garbage", "greenskeeper", "greenskeeper", 2},
-	{"tee-box-mowed", "tee_box", "Mowed", "operator", "tees_and_fairways", 3},
+	{"tee-box-mowed", "tee_box", "Mowed", "operator", "tees", 3},
 	{"par-3-tee-box-cleared", "par_3_tee_box", "Cleared", "greenskeeper", "greenskeeper", 4},
-	{"par-3-tee-box-mowed", "par_3_tee_box", "Mowed", "operator", "tees_and_fairways", 5},
-	{"fairway-mowed", "fairway", "Fairway mowed", "operator", "tees_and_fairways", 6},
+	{"par-3-tee-box-mowed", "par_3_tee_box", "Mowed", "operator", "tees", 5},
+	{"fairway-mowed", "fairway", "Fairway mowed", "operator", "fairways", 6},
 	{"cart-signs", "fairway", "Cart signs", "greenskeeper", "greenskeeper", 7},
-	{"fairway-sprayed", "fairway", "Fairway sprayed", "operator", "spraying", 8},
+	{"fairway-sprayed", "fairway", "Fairway sprayed", "operator", "fairways_sprayed", 8},
 	{"rough-mowed", "rough", "Rough mowed", "operator", "rough", 9},
 	{"bunker-raked-machine", "bunker", "Raked by machine", "operator", "bunkers", 10},
 	{"bunker-raked-hand", "bunker", "Raked by hand", "greenskeeper", "greenskeeper", 11},
 	{"pin-placement", "green", "Pin placement", "greenskeeper", "greenskeeper", 12},
 	{"ball-marks", "green", "Ball marks", "greenskeeper", "greenskeeper", 13},
 	{"top-dress", "green", "Top dress", "greenskeeper", "greenskeeper", 14},
-	{"green-mowed", "green", "Mowed", "operator", "greens", 15},
-	{"green-rolled", "green", "Rolled", "operator", "rolling", 16},
-	{"green-sprayed", "green", "Sprayed", "operator", "spraying", 17},
+	{"green-mowed", "green", "Mowed", "operator", "greens_mowed", 15},
+	{"green-rolled", "green", "Rolled", "operator", "greens_rolled", 16},
+	{"green-sprayed", "green", "Sprayed", "operator", "greens_sprayed", 17},
 }
 
 // A name must hold something besides whitespace, and a position starts at 1
@@ -399,7 +401,7 @@ func TestSetupTestDB_ClearsDutiesAndHoleTasks(t *testing.T) {
 	}
 }
 
-func TestDefaultTasksSeed_CreatesTheSevenDutiesInOrder(t *testing.T) {
+func TestDefaultTasksSeed_CreatesTheNineDutiesInOrder(t *testing.T) {
 	testutil.SetupTestDB(t)
 
 	runDefaultTasksSeed(t)
@@ -469,7 +471,44 @@ func TestDefaultTasksSeed_PutsAnEditedTaskBackAndLeavesOtherTasksAlone(t *testin
 	if count := countRows(t, `SELECT COUNT(*) FROM hole_tasks`); count != 18 {
 		t.Errorf("the task added later should still be there, found %d tasks", count)
 	}
-	if count := countRows(t, `SELECT COUNT(*) FROM duties`); count != 8 {
+	if count := countRows(t, `SELECT COUNT(*) FROM duties`); count != 10 {
 		t.Errorf("the duty added later should still be there, found %d duties", count)
+	}
+}
+
+// An older club has the duties from before the split, with tasks on them
+func TestDefaultTasksSeed_MovesTasksToTheSplitDutiesAndRemovesTheRetiredOnes(t *testing.T) {
+	testutil.SetupTestDB(t)
+	oldGreensID := mustAddDuty(t, "greens", "Greens", 3)
+	oldRollingID := mustAddDuty(t, "rolling", "Rolling", 4)
+	mustAddDuty(t, "spraying", "Spraying", 5)
+	oldTeesAndFairwaysID := mustAddDuty(t, "tees_and_fairways", "Tees and fairways", 7)
+	mustAddHoleTask(t, "green-mowed", "green", "Mowed", "{operator}", oldGreensID, 15)
+	mustAddHoleTask(t, "green-rolled", "green", "Rolled", "{operator}", oldRollingID, 16)
+	mustAddHoleTask(t, "fairway-mowed", "fairway", "Fairway mowed", "{operator}", oldTeesAndFairwaysID, 6)
+
+	runDefaultTasksSeed(t)
+
+	if actual := loadDuties(t); !reflect.DeepEqual(actual, expectedDefaultDuties) {
+		t.Errorf("expected the nine duties and no retired ones, got %+v", actual)
+	}
+	if actual := loadHoleTasks(t); !reflect.DeepEqual(actual, expectedDefaultTasks) {
+		t.Errorf("expected the tasks to sit on the new duties, got %+v", actual)
+	}
+}
+
+// A duty that a task still uses is never deleted, even when its code is one that was retired
+func TestDefaultTasksSeed_KeepsARetiredDutyThatATaskStillUses(t *testing.T) {
+	testutil.SetupTestDB(t)
+	oldGreensID := mustAddDuty(t, "greens", "Greens", 3)
+	mustAddHoleTask(t, "club-green-check", "green", "Club green check", "{operator}", oldGreensID, 18)
+
+	runDefaultTasksSeed(t)
+
+	if count := countRows(t, `SELECT COUNT(*) FROM duties WHERE code = 'greens'`); count != 1 {
+		t.Errorf("the duty with a task on it should still be there, found %d", count)
+	}
+	if count := countRows(t, `SELECT COUNT(*) FROM hole_tasks WHERE code = 'club-green-check'`); count != 1 {
+		t.Errorf("the task on that duty should still be there, found %d", count)
 	}
 }

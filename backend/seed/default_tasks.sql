@@ -6,24 +6,24 @@
 -- A task keeps its place in the list when it moves to its new duty.
 -- The order of the tasks is their order on the page: within each column of a section, a task comes
 -- after the ones with a lower position.
--- The duties' order is their order on the Assignments screen. Greenskeeper tasks is not a duty
--- anyone holds: whoever is on a hole answers for it.
+-- The duties' order is their order on the Assignments screen. Greenskeeper tasks is the one duty
+-- that is not assignable: nobody holds it, since whoever is on a hole answers for it.
 
 BEGIN;
 
-INSERT INTO duties (code, name, position)
+INSERT INTO duties (code, name, position, assignable)
 VALUES
-    ('greenskeeper', 'Greenskeeper tasks', 1),
-    ('tees', 'Tees', 2),
-    ('fairways', 'Fairways', 3),
-    ('fairways_sprayed', 'Fairways - sprayed', 4),
-    ('rough', 'Rough', 5),
-    ('bunkers', 'Bunkers', 6),
-    ('greens_mowed', 'Greens - mowed', 7),
-    ('greens_rolled', 'Greens - rolled', 8),
-    ('greens_sprayed', 'Greens - sprayed', 9)
+    ('greenskeeper', 'Greenskeeper tasks', 1, false),
+    ('tees', 'Tees', 2, true),
+    ('fairways', 'Fairways', 3, true),
+    ('fairways_sprayed', 'Fairways - sprayed', 4, true),
+    ('rough', 'Rough', 5, true),
+    ('bunkers', 'Bunkers', 6, true),
+    ('greens_mowed', 'Greens - mowed', 7, true),
+    ('greens_rolled', 'Greens - rolled', 8, true),
+    ('greens_sprayed', 'Greens - sprayed', 9, true)
 ON CONFLICT (code) DO UPDATE
-SET name = EXCLUDED.name, position = EXCLUDED.position;
+SET name = EXCLUDED.name, position = EXCLUDED.position, assignable = EXCLUDED.assignable;
 
 INSERT INTO hole_tasks (code, feature_type, name, allowed_job_titles, duty_id, position)
 SELECT

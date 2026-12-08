@@ -215,9 +215,8 @@ func TestGetHoleTasks_EveryDutyAndTaskHasItsOwnId(t *testing.T) {
 		}
 		seen[id] = true
 	}
-	// 7 duties and 17 tasks
-	if len(ids) != 24 {
-		t.Errorf("expected 24 entries, got %d", len(ids))
+	if want := len(expectedDefaultDuties) + len(expectedDefaultTasks); len(ids) != want {
+		t.Errorf("expected %d entries, got %d", want, len(ids))
 	}
 }
 

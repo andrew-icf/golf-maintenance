@@ -66,7 +66,7 @@ func SetupTestDB(t *testing.T) {
 
 	_, err = pool.Exec(
 		context.Background(),
-		`TRUNCATE TABLE schedules, equipment, amenities, task_marks, hole_features, hole_tasks, duties, holes, layouts, sessions, clock_entries, courses, course_task_marks, course_tasks, users CASCADE`,
+		`TRUNCATE TABLE schedules, equipment, amenities, task_marks, hole_features, hole_tasks, duties, holes, layouts, sessions, clock_entries, courses, course_task_marks, course_tasks, duty_day_override_people, duty_day_overrides, duty_standing, hole_day_override_people, hole_day_overrides, hole_standing, users CASCADE`,
 	)
 	if err != nil {
 		t.Fatalf("could not clean test database: %v", err)

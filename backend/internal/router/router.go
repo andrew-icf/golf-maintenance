@@ -51,6 +51,7 @@ func New() http.Handler {
 			r.Put("/api/marks/{featureId}/{taskId}", handlers.SetTaskMark)
 			r.Delete("/api/marks/{featureId}/{taskId}", handlers.ClearTaskMark)
 			r.Get("/api/course-tasks", handlers.GetCourseTasks)
+			r.Get("/api/assignments", handlers.GetAssignments)
 			r.Put("/api/course-task-marks/{taskId}", handlers.SetCourseTaskMark)
 			r.Delete("/api/course-task-marks/{taskId}", handlers.ClearCourseTaskMark)
 		})

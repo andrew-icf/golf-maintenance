@@ -150,9 +150,11 @@ func TestGetHoleMarks_Access(t *testing.T) {
 func TestGetHoleMarks_SendsTheClubsDateAndTodaysMarks(t *testing.T) {
 	scenario := setUpMarkScenario(t)
 	today := clubDate(t, 0)
+	before := databaseNow(t)
 	mustAddTaskMark(t, today, scenario.holeOneTeeBoxID, scenario.teeBoxMowedTaskID, "done", scenario.userID)
 
 	response := fetchHoleMarks(t, scenario.holeOneID)
+	after := databaseNow(t)
 
 	if response.Date != today {
 		t.Errorf("expected the club's date %q, got %q", today, response.Date)
@@ -167,8 +169,8 @@ func TestGetHoleMarks_SendsTheClubsDateAndTodaysMarks(t *testing.T) {
 	if mark.Status != "done" || mark.UserID != scenario.userID {
 		t.Errorf("expected a mark done by %s, got %+v", scenario.userID, mark)
 	}
-	if age := time.Since(mark.MarkedAt); age < 0 || age > time.Minute {
-		t.Errorf("expected the time the mark was made, got %v", mark.MarkedAt)
+	if mark.MarkedAt.Before(before) || mark.MarkedAt.After(after) {
+		t.Errorf("expected a time between %v and %v, got %v", before, after, mark.MarkedAt)
 	}
 }
 

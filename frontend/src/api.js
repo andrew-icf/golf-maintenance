@@ -137,6 +137,15 @@ export const api = {
       method: 'DELETE',
     }),
 
+  getAssignments: (startDate, endDate) =>
+    request(`/api/assignments${dateRangeQuery(startDate, endDate)}`),
+
+  saveAssignments: (entries) =>
+    request('/api/assignments', {
+      method: 'PUT',
+      body: JSON.stringify({ entries }),
+    }),
+
   getEquipment: () => request('/api/equipment'),
 
   updateEquipmentStatus: (id, status) =>

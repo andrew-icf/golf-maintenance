@@ -26,8 +26,17 @@ import {
 } from '../../../test/fixtures/responsibleTodayCases'
 import { LUKE, MON_MOTHMA, NO_PERSON_CASES } from '../../../test/fixtures/taskPermissionCases'
 import { SAMPLE_TASK_LIST, buildSampleItems } from '../../../test/fixtures/holeTaskCases'
+import {
+  ASSIGNMENTS,
+  ASSIGNMENT_NAMES_BY_DUTY,
+  FINN,
+  LUKE as ASSIGNED_LUKE,
+  NOT_ASSIGNMENTS_CASES,
+  ODD_ASSIGNMENTS,
+  REY,
+} from '../../../test/fixtures/assignmentCases'
 import { listDuties } from './checklistTasks'
-import { buildResponsibleList, buildSampleAssignments } from './responsibleList'
+import { buildAssignedPeople, buildResponsibleList, buildSampleAssignments } from './responsibleList'
 
 // Actions
 function entryFor(entries, key) {
@@ -186,5 +195,92 @@ describe('buildSampleAssignments', () => {
     for (const [key, [person]] of assignments) {
       expect(person.id.startsWith('sample-'), key).toBe(true)
     }
+  })
+})
+
+
+describe('buildAssignedPeople', () => {
+  const namesFor = (people, key) => people.get(key).map((person) => person.name)
+
+  it("gives each duty's people for today, a change replacing the standing people", () => {
+    const people = buildAssignedPeople(ASSIGNMENTS, 'hole-1')
+
+    for (const [code, names] of Object.entries(ASSIGNMENT_NAMES_BY_DUTY)) {
+      expect(namesFor(people, code), code).toEqual(names)
+    }
+  })
+
+  it('uses the day the server says is today, not the first day listed', () => {
+    const people = buildAssignedPeople(ASSIGNMENTS, 'hole-1')
+
+    expect(namesFor(people, 'tees')).toEqual(['Han Solo'])
+  })
+
+  it('lists nobody for a day changed to have no one on it, even though standing people exist', () => {
+    const people = buildAssignedPeople(ASSIGNMENTS, 'hole-1')
+
+    expect(people.get('rough')).toEqual([])
+  })
+
+  it('falls back to the standing people when a duty has no entry for the day', () => {
+    const people = buildAssignedPeople(ASSIGNMENTS, 'hole-1')
+
+    expect(namesFor(people, 'fairways')).toEqual(['Chewbacca'])
+  })
+
+  it('puts the greenskeepers of the hole asked about under greenskeeper, and no other hole’s', () => {
+    expect(namesFor(buildAssignedPeople(ASSIGNMENTS, 'hole-1'), 'greenskeeper')).toEqual([
+      'Rey Niima',
+      'Finn',
+    ])
+    expect(namesFor(buildAssignedPeople(ASSIGNMENTS, 'hole-2'), 'greenskeeper')).toEqual(['Finn'])
+  })
+
+  it('lists nobody on a hole the server did not send', () => {
+    expect(buildAssignedPeople(ASSIGNMENTS, 'hole-99').get('greenskeeper')).toEqual([])
+  })
+
+  it('makes people on duties operators and people on holes greenskeepers, keeping their ids', () => {
+    const people = buildAssignedPeople(ASSIGNMENTS, 'hole-1')
+
+    expect(people.get('bunkers').every((person) => person.jobTitle === 'operator')).toBe(true)
+    expect(people.get('greenskeeper')).toEqual([
+      { id: REY.id, name: REY.name, jobTitle: 'greenskeeper' },
+      { id: FINN.id, name: FINN.name, jobTitle: 'greenskeeper' },
+    ])
+  })
+
+  it('lets the card mark the viewer when they are on the hole', () => {
+    const luke = { id: ASSIGNED_LUKE.id, full_name: ASSIGNED_LUKE.name }
+    const assignments = { ...ASSIGNMENTS, holes: [{ hole_id: 'hole-1', standing: [ASSIGNED_LUKE], days: [] }] }
+
+    const entries = buildResponsibleList(
+      [{ key: 'greenskeeper', title: 'Greenskeeper tasks' }],
+      buildAssignedPeople(assignments, 'hole-1'),
+      luke
+    )
+
+    expect(entries[0].people.map((person) => person.isYou)).toEqual([true])
+  })
+
+  it.each(NOT_ASSIGNMENTS_CASES)('gives no one when the assignments are $label', ({ assignments }) => {
+    expect(buildAssignedPeople(assignments, 'hole-1').size).toBe(0)
+  })
+
+  it('skips what is not a person, a duty or a list, and keeps the rest', () => {
+    const people = buildAssignedPeople(ODD_ASSIGNMENTS, 'hole-1')
+
+    expect(namesFor(people, 'tees')).toEqual(['Han Solo'])
+    expect(people.get('bunkers')).toEqual([])
+    expect(namesFor(people, 'greenskeeper')).toEqual(['Luke Skywalker'])
+    expect([...people.keys()].sort()).toEqual(['bunkers', 'greenskeeper', 'tees'])
+  })
+
+  it('does not modify what it is given', () => {
+    const before = structuredClone(ASSIGNMENTS)
+
+    buildAssignedPeople(ASSIGNMENTS, 'hole-1')
+
+    expect(ASSIGNMENTS).toEqual(before)
   })
 })

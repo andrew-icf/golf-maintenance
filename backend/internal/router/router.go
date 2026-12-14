@@ -38,6 +38,10 @@ func New() http.Handler {
 		r.With(auth.RequireRole("admin")).Put("/api/schedule/{id}", handlers.UpdateSchedule)
 		r.With(auth.RequireRole("admin")).Delete("/api/schedule", handlers.DeleteSchedules)
 
+		// Superintendent and assistant superintendent only. These are job titles, not the admin role,
+		// since the master mechanic is an admin who may not change assignments
+		r.With(auth.RequireJobTitle("superintendent", "assistant_superintendent")).Put("/api/assignments", handlers.SetAssignments)
+
 		// Work: staff must be clocked in
 		r.Group(func(r chi.Router) {
 			r.Use(auth.RequireClockedIn)

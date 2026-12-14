@@ -7,7 +7,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
 	"golf-maintenance/backend/internal/auth"
 	"golf-maintenance/backend/internal/router"
@@ -222,7 +221,9 @@ func TestSetTaskMark_RecordsTodayWithWhoAndWhen(t *testing.T) {
 	nameCrewMember(t, operator, "Luke Skywalker")
 	featureID, taskID := featureAndTask(t, scenario, "tee-box-mowed")
 
+	before := databaseNow(t)
 	statusCode, body := sendMarkRequest(http.MethodPut, operator.cookie, featureID, taskID, statusBody("done"))
+	after := databaseNow(t)
 
 	if statusCode != http.StatusOK {
 		t.Fatalf("expected 200, got %d (body: %s)", statusCode, body)
@@ -234,8 +235,8 @@ func TestSetTaskMark_RecordsTodayWithWhoAndWhen(t *testing.T) {
 	if mark.UserID != operator.id || mark.UserName != "Luke Skywalker" {
 		t.Errorf("expected the mark to name Luke Skywalker, got %+v", mark)
 	}
-	if age := time.Since(mark.MarkedAt); age < 0 || age > time.Minute {
-		t.Errorf("expected the time the mark was made, got %v", mark.MarkedAt)
+	if mark.MarkedAt.Before(before) || mark.MarkedAt.After(after) {
+		t.Errorf("expected a time between %v and %v, got %v", before, after, mark.MarkedAt)
 	}
 	expected := []storedMark{{clubDate(t, 0), featureID, taskID, "done", operator.id}}
 	if actual := loadTaskMarks(t); !reflect.DeepEqual(actual, expected) {

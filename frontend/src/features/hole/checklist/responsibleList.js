@@ -72,6 +72,52 @@ export function buildResponsibleList(duties, assignments, user) {
     }))
 }
 
+// Greenskeeper tasks are not given out by duty. They belong to whoever is assigned to the hole, so
+// the card shows those people under this key.
+const GREENSKEEPER_DUTY = 'greenskeeper'
+
+// The people on a duty or hole for one day. If the server has a change for that day, those are the
+// people, even when the list is empty. If it has no entry for that day, the standing people are used.
+function peopleOnDay(entry, date) {
+  const days = Array.isArray(entry.days) ? entry.days : []
+  const day = days.find((candidate) => isObject(candidate) && candidate.date === date)
+
+  if (day && Array.isArray(day.people)) {
+    return day.people
+  }
+  return Array.isArray(entry.standing) ? entry.standing : []
+}
+
+// The server does not send job titles here. It only lets operators be put on duties and greenskeepers
+// on holes, so the title can be set from where the person was listed. The card uses it for the chip.
+function asPeople(list, jobTitle) {
+  return list.filter(isObject).map((person) => ({ id: person.id, name: person.name, jobTitle }))
+}
+
+// Turns the answer of GET /api/assignments into the people the card shows today. It returns a Map
+// from each duty's code to the people on that duty, plus the key "greenskeeper" for the people
+// assigned to the hole with this holeId. If the answer has no list of duties or no list of holes,
+// it returns an empty Map.
+export function buildAssignedPeople(assignments, holeId) {
+  const people = new Map()
+  if (!isObject(assignments) || !Array.isArray(assignments.duties) || !Array.isArray(assignments.holes)) {
+    return people
+  }
+
+  const date = assignments.date
+
+  for (const duty of assignments.duties) {
+    if (isObject(duty) && typeof duty.code === 'string' && duty.code !== '') {
+      people.set(duty.code, asPeople(peopleOnDay(duty, date), 'operator'))
+    }
+  }
+
+  const hole = assignments.holes.find((candidate) => isObject(candidate) && candidate.hole_id === holeId)
+  people.set(GREENSKEEPER_DUTY, hole ? asPeople(peopleOnDay(hole, date), 'greenskeeper') : [])
+
+  return people
+}
+
 // The people the preview names for each duty. Their ids start with "sample-", so none of them can
 // ever be mistaken for the person looking.
 const SAMPLE_PEOPLE = [

@@ -99,6 +99,50 @@ const CLEAR_COURSE_TASK_MARK_FAILURES = [
   { label: 'an id that is not an id', status: 400, message: 'invalid task id' },
 ]
 
+const ASSIGNMENTS = {
+  date: '2026-12-14',
+  duties: [
+    {
+      duty_id: 'duty-tees',
+      code: 'tees',
+      name: 'Tees',
+      standing: [{ id: 'user-han', name: 'Han Solo' }],
+      days: [
+        { date: '2026-12-14', changed: false, people: [{ id: 'user-han', name: 'Han Solo' }] },
+      ],
+    },
+  ],
+  holes: [
+    {
+      hole_id: 'hole-1',
+      standing: [{ id: 'user-luke', name: 'Luke Skywalker' }],
+      days: [
+        { date: '2026-12-14', changed: true, people: [{ id: 'user-rey', name: 'Rey Niima' }] },
+      ],
+    },
+  ],
+}
+
+// One of each kind of entry: standing people, a day's change, and taking a change away
+const ASSIGNMENT_ENTRIES = [
+  { kind: 'hole', id: 'hole-1', date: null, user_ids: ['user-luke'] },
+  { kind: 'hole', id: 'hole-1', date: '2026-12-16', user_ids: ['user-rey'] },
+  { kind: 'duty', id: 'duty-tees', date: '2026-12-17', use_standing: true },
+]
+
+const GET_ASSIGNMENTS_FAILURES = [
+  { label: 'a club with no course', status: 404, message: 'course not found' },
+  { label: 'an end before the start', status: 400, message: 'end must not be before start' },
+  { label: 'a server error', status: 500, message: 'could not fetch assignments' },
+]
+
+const SAVE_ASSIGNMENTS_FAILURES = [
+  { label: 'a person who may not change assignments', status: 403, message: 'your job title is not allowed to do this' },
+  { label: 'a day in the past', status: 400, message: 'entry 1: past days cannot be changed' },
+  { label: 'the wrong job title for the work', status: 400, message: 'entry 1: only operators can be assigned to a duty' },
+  { label: 'a person who does not exist', status: 404, message: 'entry 1: person not found' },
+]
+
 // Requests of different kinds, which must all be treated alike when the server refuses them
 const REFUSED_REQUESTS = [
   { name: 'getCourse', call: () => api.getCourse() },
@@ -111,6 +155,7 @@ const REFUSED_REQUESTS = [
   { name: 'getCourseTasks', call: () => api.getCourseTasks() },
   { name: 'setCourseTaskMark', call: () => api.setCourseTaskMark(COURSE_TASK_ID, 'done') },
   { name: 'clearCourseTaskMark', call: () => api.clearCourseTaskMark(COURSE_TASK_ID) },
+  { name: 'getAssignments', call: () => api.getAssignments(START_DATE, END_DATE) },
 ]
 
 // Scenarios
@@ -578,6 +623,103 @@ describe('api', () => {
         respondWith(failedResponse(status, `${message}\n`))
 
         const failure = await failureOf(() => api.clearCourseTaskMark(COURSE_TASK_ID))
+
+        expect(failure).toBeInstanceOf(ApiError)
+        expect(failure.status).toBe(status)
+        expect(failure.message).toBe(message)
+        expect(handler).not.toHaveBeenCalled()
+      }
+    )
+  })
+
+    describe('getAssignments', () => {
+    it('asks for only today with a GET and the session cookie when no dates are given', async () => {
+      respondWith(okResponse(ASSIGNMENTS))
+
+      await api.getAssignments()
+
+      const [, options] = fetchMock.mock.calls[0]
+      expect(calledUrl().pathname).toBe('/api/assignments')
+      expect(calledUrl().search).toBe('')
+      expect(options.method).toBeUndefined()
+      expect(options.credentials).toBe('include')
+    })
+
+    it('asks for the range when both dates are given', async () => {
+      respondWith(okResponse(ASSIGNMENTS))
+
+      await api.getAssignments(START_DATE, END_DATE)
+
+      expect(calledUrl().pathname).toBe('/api/assignments')
+      expect(calledUrl().search).toBe(`?start=${START_DATE}&end=${END_DATE}`)
+    })
+
+    it.each(INCOMPLETE_RANGE_CASES)('sends no range for $label', async ({ startDate, endDate }) => {
+      respondWith(okResponse(ASSIGNMENTS))
+
+      await api.getAssignments(startDate, endDate)
+
+      expect(calledUrl().search).toBe('')
+    })
+
+    it('gives back what the server sent', async () => {
+      respondWith(okResponse(ASSIGNMENTS))
+
+      await expect(api.getAssignments()).resolves.toEqual(ASSIGNMENTS)
+    })
+
+    it.each(GET_ASSIGNMENTS_FAILURES)(
+      'fails with the status and the words of $label, without calling it a clock-in problem',
+      async ({ status, message }) => {
+        const handler = vi.fn()
+        setClockInRequiredHandler(handler)
+        respondWith(failedResponse(status, `${message}\n`))
+
+        const failure = await failureOf(() => api.getAssignments())
+
+        expect(failure).toBeInstanceOf(ApiError)
+        expect(failure.status).toBe(status)
+        expect(failure.message).toBe(message)
+        expect(handler).not.toHaveBeenCalled()
+      }
+    )
+  })
+
+  describe('saveAssignments', () => {
+    it('sends a PUT with the entries and the session cookie', async () => {
+      respondWith(noContentResponse())
+
+      await api.saveAssignments(ASSIGNMENT_ENTRIES)
+
+      const [, options] = fetchMock.mock.calls[0]
+      expect(calledUrl().pathname).toBe('/api/assignments')
+      expect(options.method).toBe('PUT')
+      expect(options.credentials).toBe('include')
+      expect(JSON.parse(options.body)).toEqual({ entries: ASSIGNMENT_ENTRIES })
+    })
+
+    it('sends nothing but the entries', async () => {
+      respondWith(noContentResponse())
+
+      await api.saveAssignments(ASSIGNMENT_ENTRIES)
+
+      expect(Object.keys(JSON.parse(fetchMock.mock.calls[0][1].body))).toEqual(['entries'])
+    })
+
+    it('gives back nothing when the server answers with no content', async () => {
+      respondWith(noContentResponse())
+
+      await expect(api.saveAssignments(ASSIGNMENT_ENTRIES)).resolves.toBeNull()
+    })
+
+    it.each(SAVE_ASSIGNMENTS_FAILURES)(
+      'fails with the status and the words of $label, without calling it a clock-in problem',
+      async ({ status, message }) => {
+        const handler = vi.fn()
+        setClockInRequiredHandler(handler)
+        respondWith(failedResponse(status, `${message}\n`))
+
+        const failure = await failureOf(() => api.saveAssignments(ASSIGNMENT_ENTRIES))
 
         expect(failure).toBeInstanceOf(ApiError)
         expect(failure.status).toBe(status)

@@ -117,33 +117,3 @@ export function buildAssignedPeople(assignments, holeId) {
 
   return people
 }
-
-// The people the preview names for each duty. Their ids start with "sample-", so none of them can
-// ever be mistaken for the person looking.
-const SAMPLE_PEOPLE = [
-  ['greenskeeper', { id: 'sample-yoda', name: 'Yoda', jobTitle: 'greenskeeper' }],
-  ['bunkers', { id: 'sample-chewbacca', name: 'Chewbacca', jobTitle: 'operator' }],
-  ['greens', { id: 'sample-wedge', name: 'Wedge Antilles', jobTitle: 'operator' }],
-  ['rolling', { id: 'sample-han', name: 'Han Solo', jobTitle: 'operator' }],
-  ['spraying', { id: 'sample-din', name: 'Din Djarin', jobTitle: 'operator' }],
-  ['rough', { id: 'sample-lando', name: 'Lando Calrissian', jobTitle: 'operator' }],
-  ['tees_and_fairways', { id: 'sample-finn', name: 'Finn', jobTitle: 'operator' }],
-]
-
-// The one duty the person looking takes in the preview, by job title, so they can see how "(you)"
-// reads. Everyone else, such as an admin, takes none.
-const DUTY_FOR_JOB_TITLE = new Map([
-  ['greenskeeper', 'greenskeeper'],
-  ['operator', 'greens'],
-])
-
-export function buildSampleAssignments(user) {
-  const viewerDuty = user?.id ? DUTY_FOR_JOB_TITLE.get(user.job_title) : undefined
-
-  return new Map(
-    SAMPLE_PEOPLE.map(([duty, person]) => [
-      duty,
-      [duty === viewerDuty ? { id: user.id, name: user.full_name, jobTitle: user.job_title } : { ...person }],
-    ])
-  )
-}

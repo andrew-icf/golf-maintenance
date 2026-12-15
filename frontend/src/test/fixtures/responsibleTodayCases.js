@@ -113,44 +113,6 @@ export const FROZEN_PEOPLE_ASSIGNMENTS = new Map([
   ['rolling', Object.freeze([Object.freeze({ ...HAN_PERSON })])],
 ])
 
-// What the preview names for each duty when nobody is looking
-export const SAMPLE_PEOPLE_BY_DUTY = {
-  greenskeeper: 'Yoda',
-  bunkers: 'Chewbacca',
-  greens: 'Wedge Antilles',
-  rolling: 'Han Solo',
-  spraying: 'Din Djarin',
-  rough: 'Lando Calrissian',
-  tees_and_fairways: 'Finn',
-}
-
-// Which duty the person looking takes in the preview, if any
-export const VIEWER_SAMPLE_CASES = [
-  { name: 'Luke, an operator', user: LUKE, replacedDuty: 'greens' },
-  { name: 'Yoda, a greenskeeper', user: YODA, replacedDuty: 'greenskeeper' },
-  {
-    name: 'Mon Mothma, a superintendent',
-    user: { id: 'user-mon', full_name: 'Mon Mothma', role: 'admin', job_title: 'superintendent' },
-    replacedDuty: null,
-  },
-  {
-    name: 'Ahsoka, a landscaper',
-    user: { id: 'user-ahsoka', full_name: 'Ahsoka Tano', role: 'staff', job_title: 'landscaper' },
-    replacedDuty: null,
-  },
-  { name: 'nobody', user: null, replacedDuty: null },
-  {
-    name: 'a person with no job title',
-    user: { id: 'user-x', full_name: 'No Title', role: 'staff', job_title: null },
-    replacedDuty: null,
-  },
-  {
-    name: 'an operator with no id',
-    user: { full_name: 'No Id', role: 'staff', job_title: 'operator' },
-    replacedDuty: null,
-  },
-]
-
 export const RESPONSIBLE_NOTE =
   'Each person checks off only their own work. These are the people answerable for this hole.'
 

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { assignmentsOnHole } from '../../test/fixtures/assignmentCases'
 import { holeIdOf } from '../../test/fixtures/course'
 import { MARKUP_NAME } from '../../test/fixtures/courseViewCases'
 import { CHECKLIST_NAME, RESPONSIBLE_NAME, VIEWER_PAGE_CASES } from '../../test/fixtures/holeChecklistCases'
@@ -21,7 +22,7 @@ import { createDeferred } from '../../test/helpers'
 import { HoleDetailsView } from './HoleDetailsView'
 
 const { apiMock, useAuthMock } = vi.hoisted(() => ({
-  apiMock: { getCourse: vi.fn(), getHoleTasks: vi.fn(), getHoleMarks: vi.fn() },
+  apiMock: { getCourse: vi.fn(), getHoleTasks: vi.fn(), getAssignments: vi.fn(), getHoleMarks: vi.fn() },
   useAuthMock: vi.fn(),
 }))
 
@@ -35,10 +36,10 @@ vi.mock('../auth/AuthContext', () => ({ useAuth: useAuthMock }))
 const LOADING_TEXT = 'Loading hole...'
 const LOAD_ERROR_MESSAGE = 'could not fetch course'
 const TASK_ERROR_MESSAGE = 'could not fetch hole tasks'
+const ASSIGNMENTS_ERROR_MESSAGE = 'could not fetch assignments'
 const NOT_FOUND_TEXT = 'Hole not found.'
 const NO_AMENITIES_TEXT = 'No amenities on this hole.'
 const NO_TASKS_TEXT = 'There are no tasks for this hole today.'
-const SAMPLE_NOTE = 'The people under Responsible today are samples until assignments are set up.'
 const DATE_TEXT = 'Checks for Tuesday, November 17'
 const CLUB_DATE = '2026-11-17'
 const COURSE_LIST_TEXT = 'Course list page'
@@ -102,6 +103,8 @@ describe('HoleDetailsView', () => {
     apiMock.getCourse.mockReset()
     apiMock.getHoleTasks.mockReset()
     apiMock.getHoleTasks.mockResolvedValue(SAMPLE_TASK_LIST)
+    apiMock.getAssignments.mockReset()
+    apiMock.getAssignments.mockResolvedValue(assignmentsOnHole(DEFAULT_HOLE_ID))
     apiMock.getHoleMarks.mockReset()
     apiMock.getHoleMarks.mockResolvedValue({ date: CLUB_DATE, marks: [] })
     useAuthMock.mockReset()
@@ -228,23 +231,21 @@ describe('HoleDetailsView', () => {
 
   describe('the checklist', () => {
     it.each(CHECKLIST_HOLE_CASES)(
-      'shows who is responsible, the note about samples, and the checklist on $label',
+      'shows who is responsible and the checklist on $label',
       async ({ holeId }) => {
         await renderLoadedPage(MULTI_AMENITY_PAGE, holeId)
 
-        expect(screen.getByRole('region', { name: RESPONSIBLE_NAME })).toBeInTheDocument()
-        expect(screen.getByText(SAMPLE_NOTE)).toBeInTheDocument()
+        expect(await screen.findByRole('region', { name: RESPONSIBLE_NAME })).toBeInTheDocument()
         expect(await findChecklist()).toBeInTheDocument()
       }
     )
 
-    it('puts the facts first, then who is responsible, the note, the day, the checklist, and the amenities', async () => {
+    it('puts the facts first, then who is responsible, the day, the checklist, and the amenities', async () => {
       const { container } = await renderLoadedPage(MULTI_AMENITY_PAGE)
       const checklist = await findChecklist()
       const partsInOrder = [
         container.querySelector('.hole-details-facts'),
-        screen.getByRole('region', { name: RESPONSIBLE_NAME }),
-        screen.getByText(SAMPLE_NOTE),
+        await screen.findByRole('region', { name: RESPONSIBLE_NAME }),
         screen.getByText(DATE_TEXT),
         checklist,
         screen.getByRole('heading', { level: 3, name: 'Amenities on this hole' }),
@@ -286,6 +287,62 @@ describe('HoleDetailsView', () => {
         expect(heads.map((head) => head.textContent.includes('Your tasks'))).toEqual(expectedYours)
       }
     )
+  })
+
+  describe('who is responsible', () => {
+    it('asks for the assignments once', async () => {
+      await renderLoadedPage(MULTI_AMENITY_PAGE)
+
+      expect(apiMock.getAssignments).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows the people the server assigned to the duties and to this hole', async () => {
+      await renderLoadedPage(MULTI_AMENITY_PAGE, DEFAULT_HOLE_ID)
+
+      const responsible = await screen.findByRole('region', { name: RESPONSIBLE_NAME })
+
+      expect(within(responsible).getByText('Han Solo')).toBeInTheDocument()
+      expect(within(responsible).getByText('Yoda')).toBeInTheDocument()
+      expect(screen.queryByText('Rey Niima')).not.toBeInTheDocument()
+    })
+
+    it('says Not assigned, and invents nobody, when nobody is assigned', async () => {
+      apiMock.getAssignments.mockResolvedValue({ date: CLUB_DATE, duties: [], holes: [] })
+
+      await renderLoadedPage(MULTI_AMENITY_PAGE, DEFAULT_HOLE_ID)
+
+      const responsible = await screen.findByRole('region', { name: RESPONSIBLE_NAME })
+      expect(within(responsible).getAllByText('Not assigned').length).toBeGreaterThan(0)
+      expect(within(responsible).queryByText('Yoda')).not.toBeInTheDocument()
+    })
+
+    it('shows the hole and the checklist without waiting for the assignments', async () => {
+      const assignments = createDeferred()
+      apiMock.getAssignments.mockReturnValue(assignments.promise)
+
+      await renderLoadedPage(MULTI_AMENITY_PAGE, DEFAULT_HOLE_ID)
+
+      expect(await findChecklist()).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: RESPONSIBLE_NAME })).not.toBeInTheDocument()
+
+      await act(async () => {
+        assignments.resolve(assignmentsOnHole(DEFAULT_HOLE_ID))
+      })
+
+      expect(await screen.findByRole('region', { name: RESPONSIBLE_NAME })).toBeInTheDocument()
+    })
+
+    it('shows the hole and the checklist, with a message in place of the list, when the assignments cannot be loaded', async () => {
+      apiMock.getAssignments.mockRejectedValue(new Error(ASSIGNMENTS_ERROR_MESSAGE))
+
+      await renderLoadedPage(MULTI_AMENITY_PAGE, DEFAULT_HOLE_ID)
+
+      expect(await findChecklist()).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        `Could not load who is responsible: ${ASSIGNMENTS_ERROR_MESSAGE}`
+      )
+      expect(screen.queryByRole('region', { name: RESPONSIBLE_NAME })).not.toBeInTheDocument()
+    })
   })
 
   describe('amenities on the hole', () => {

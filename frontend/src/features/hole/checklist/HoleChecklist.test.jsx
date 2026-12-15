@@ -2,12 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ApiError } from '../../../api'
+import { assignmentsOnHole } from '../../../test/fixtures/assignmentCases'
 import { CHECKLIST_NAME, RESPONSIBLE_NAME } from '../../../test/fixtures/holeChecklistCases'
-import { SAMPLE_TASK_LIST } from '../../../test/fixtures/holeTaskCases'
+import { SAMPLE_TASK_LIST, buildSampleItems } from '../../../test/fixtures/holeTaskCases'
 import { MARKED_AT, makeServerMark } from '../../../test/fixtures/serverMarkCases'
 import { LUKE, MON_MOTHMA } from '../../../test/fixtures/taskPermissionCases'
 import { createDeferred } from '../../../test/helpers'
-import { buildSampleFeatures } from './checklistTasks'
+import { buildSampleFeatures, listDuties } from './checklistTasks'
 import { HoleChecklist } from './HoleChecklist'
 
 const { apiMock } = vi.hoisted(() => ({
@@ -24,7 +25,7 @@ const HOLE_ID = 'hole-C7'
 const CLUB_DATE = '2026-11-17'
 const LOADING_TEXT = 'Loading today’s checks…'
 const SAVING_TEXT = 'Saving…'
-const SAMPLE_NOTE = 'The people under Responsible today are samples until assignments are set up.'
+const ASSIGNMENTS_ERROR_MESSAGE = 'could not fetch assignments'
 const NO_TASKS_TEXT = 'There are no tasks for this hole today.'
 const STALE_LIST_TEXT = 'Saved, but the list couldn’t refresh. Reopen the hole to see the latest.'
 
@@ -52,8 +53,17 @@ function marksResponse(marks) {
   return { date: CLUB_DATE, marks }
 }
 
-function renderPage({ user = LUKE, features = buildSampleFeatures() } = {}) {
-  render(<HoleChecklist holeId={ HOLE_ID } user={ user } features={ features } taskList={ SAMPLE_TASK_LIST } />)
+function renderPage({ user = LUKE, features = buildSampleFeatures(), assignments = null, assignmentsError = '' } = {}) {
+  render(
+    <HoleChecklist
+      holeId={ HOLE_ID }
+      user={ user }
+      features={ features }
+      taskList={ SAMPLE_TASK_LIST }
+      assignments={ assignments }
+      assignmentsError={ assignmentsError }
+    />
+  )
 }
 
 // Renders the checklist and waits for the marks to arrive. marks is what the server sends the first time.
@@ -363,30 +373,82 @@ describe('HoleChecklist', () => {
   })
 
   describe('who is responsible', () => {
-    it('shows the list, with a note that the people are samples', async () => {
-      await renderLoaded()
+    it('shows the people the server assigned to the duties and to this hole', async () => {
+      await renderLoaded({ assignments: assignmentsOnHole(HOLE_ID) })
 
-      expect(screen.getByRole('region', { name: RESPONSIBLE_NAME })).toBeInTheDocument()
-      expect(screen.getByText(SAMPLE_NOTE)).toBeInTheDocument()
+      const responsible = screen.getByRole('region', { name: RESPONSIBLE_NAME })
+
+      expect(within(responsible).getByText('Han Solo')).toBeInTheDocument()
+      expect(within(responsible).getByText('Yoda')).toBeInTheDocument()
     })
 
-    it('shows the list and the note while the marks are still loading', () => {
+    it('does not show the people of another hole', async () => {
+      await renderLoaded({ assignments: assignmentsOnHole(HOLE_ID) })
+
+      expect(screen.queryByText('Rey Niima')).not.toBeInTheDocument()
+    })
+
+    it('marks the person looking with (you) when they are on a duty', async () => {
+      const luke = { id: LUKE.id, name: 'Luke Skywalker' }
+      const assignments = {
+        date: CLUB_DATE,
+        duties: [{ duty_id: 'duty-rolling', code: 'rolling', name: 'Rolling', standing: [luke], days: [] }],
+        holes: [],
+      }
+
+      await renderLoaded({ assignments })
+
+      const responsible = screen.getByRole('region', { name: RESPONSIBLE_NAME })
+      expect(within(responsible).getByText('Luke Skywalker (you)')).toBeInTheDocument()
+    })
+
+    it('says Not assigned for every duty, and invents nobody, when nobody is assigned', async () => {
+      await renderLoaded({ assignments: { date: CLUB_DATE, duties: [], holes: [] } })
+
+      const responsible = screen.getByRole('region', { name: RESPONSIBLE_NAME })
+      const dutyCount = listDuties(buildSampleItems(), SAMPLE_TASK_LIST.duties).length
+
+      expect(within(responsible).getAllByText('Not assigned')).toHaveLength(dutyCount)
+    })
+
+    it('shows the list while the marks are still loading', () => {
       apiMock.getHoleMarks.mockReturnValue(createDeferred().promise)
 
-      renderPage()
+      renderPage({ assignments: assignmentsOnHole(HOLE_ID) })
 
       expect(screen.getByRole('region', { name: RESPONSIBLE_NAME })).toBeInTheDocument()
-      expect(screen.getByText(SAMPLE_NOTE)).toBeInTheDocument()
     })
 
-    it('shows neither the list nor the note, and says there are no tasks, for a hole with no features', async () => {
+    it('shows no list, and no error, while the assignments have not arrived', async () => {
+      await renderLoaded()
+
+      expect(screen.queryByRole('region', { name: RESPONSIBLE_NAME })).not.toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.getByRole('region', { name: CHECKLIST_NAME })).toBeInTheDocument()
+    })
+
+    it('says so, and keeps the checklist, when the assignments could not be loaded', async () => {
+      await renderLoaded({ assignmentsError: ASSIGNMENTS_ERROR_MESSAGE })
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        `Could not load who is responsible: ${ASSIGNMENTS_ERROR_MESSAGE}`
+      )
+      expect(screen.queryByRole('region', { name: RESPONSIBLE_NAME })).not.toBeInTheDocument()
+      expect(screen.getByRole('region', { name: CHECKLIST_NAME })).toBeInTheDocument()
+    })
+
+    it('shows no list and no error for a hole with no features', async () => {
       apiMock.getHoleMarks.mockResolvedValue(marksResponse([]))
 
-      renderPage({ features: [] })
+      renderPage({
+        features: [],
+        assignments: assignmentsOnHole(HOLE_ID),
+        assignmentsError: ASSIGNMENTS_ERROR_MESSAGE,
+      })
 
       expect(await screen.findByText(NO_TASKS_TEXT)).toBeInTheDocument()
       expect(screen.queryByRole('region', { name: RESPONSIBLE_NAME })).not.toBeInTheDocument()
-      expect(screen.queryByText(SAMPLE_NOTE)).not.toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
   })
 })

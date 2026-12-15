@@ -18,14 +18,11 @@ import {
   ODD_DUTIES,
   ODD_LIST_ASSIGNMENTS,
   ODD_LIST_DUTY_KEYS,
-  SAMPLE_PEOPLE_BY_DUTY,
   SEVERAL_PEOPLE_ASSIGNMENTS,
   TITLE_CASES,
   UNLISTED_DUTY_ASSIGNMENTS,
-  VIEWER_SAMPLE_CASES,
 } from '../../../test/fixtures/responsibleTodayCases'
 import { LUKE, MON_MOTHMA, NO_PERSON_CASES } from '../../../test/fixtures/taskPermissionCases'
-import { SAMPLE_TASK_LIST, buildSampleItems } from '../../../test/fixtures/holeTaskCases'
 import {
   ASSIGNMENTS,
   ASSIGNMENT_NAMES_BY_DUTY,
@@ -35,8 +32,7 @@ import {
   ODD_ASSIGNMENTS,
   REY,
 } from '../../../test/fixtures/assignmentCases'
-import { listDuties } from './checklistTasks'
-import { buildAssignedPeople, buildResponsibleList, buildSampleAssignments } from './responsibleList'
+import { buildAssignedPeople, buildResponsibleList } from './responsibleList'
 
 // Actions
 function entryFor(entries, key) {
@@ -161,43 +157,7 @@ describe('buildResponsibleList', () => {
     expect(() => buildResponsibleList(FROZEN_DUTIES, FROZEN_PEOPLE_ASSIGNMENTS, LUKE)).not.toThrow()
     expect(FROZEN_PEOPLE_ASSIGNMENTS.get('rolling')).toHaveLength(1)
   })
-
 })
-
-describe('buildSampleAssignments', () => {
-  it('gives every duty on the sample checklist exactly one person', () => {
-    const assignments = buildSampleAssignments(null)    
-    const dutyKeys = listDuties(buildSampleItems(), SAMPLE_TASK_LIST.duties).map((duty) => duty.key)
-
-    expect([...assignments.keys()]).toEqual(dutyKeys)
-    for (const [key, people] of assignments) {
-      expect(people, key).toHaveLength(1)
-    }
-  })
-
-  it.each(VIEWER_SAMPLE_CASES)('puts $name in the right duty, if any', ({ user, replacedDuty }) => {
-    const assignments = buildSampleAssignments(user)
-
-    for (const duty of DUTIES) {
-      const [person] = assignments.get(duty.key)
-
-      if (duty.key === replacedDuty) {
-        expect(person, duty.key).toMatchObject({ id: user.id, name: user.full_name, jobTitle: user.job_title })
-      } else {
-        expect(person.name, duty.key).toBe(SAMPLE_PEOPLE_BY_DUTY[duty.key])
-      }
-    }
-  })
-
-  it('gives every sample person an id that starts with sample-', () => {
-    const assignments = buildSampleAssignments(null)
-
-    for (const [key, [person]] of assignments) {
-      expect(person.id.startsWith('sample-'), key).toBe(true)
-    }
-  })
-})
-
 
 describe('buildAssignedPeople', () => {
   const namesFor = (people, key) => people.get(key).map((person) => person.name)

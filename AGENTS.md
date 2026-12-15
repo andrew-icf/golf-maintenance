@@ -17,6 +17,15 @@ Web app for a golf course maintenance crew: schedule, clock in and out, the cour
 - Run lint and tests on both sides you touched before saying work is done.
 - Never commit `.env` files, cookie files, or secrets.
 
+## Placeholders
+
+When a feature that is not built yet needs something on screen, use an empty placeholder: a plain
+box with a label in the middle, such as "Assignments, coming soon". Do not invent sample or dummy
+data for it, such as fake people, fixtures, or notes explaining that the data is fake. Fake data
+spreads into components and tests, and all of it has to be taken out again later.
+
+When a step would need a placeholder, say so and ask whether to proceed before building it.
+
 ## Commands
 
 ```bash

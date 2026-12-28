@@ -15,7 +15,7 @@ import { LUKE } from '../../test/fixtures/taskPermissionCases'
 import { HoleDetailsView } from './HoleDetailsView'
 
 const { apiMock, useAuthMock } = vi.hoisted(() => ({
-  apiMock: { getCourse: vi.fn(), getHoleTasks: vi.fn(), getHoleMarks: vi.fn() },
+  apiMock: { getCourse: vi.fn(), getHoleTasks: vi.fn(), getAssignments: vi.fn(), getHoleMarks: vi.fn() },
   useAuthMock: vi.fn(),
 }))
 
@@ -83,6 +83,8 @@ describe('the checklist on the hole page', () => {
     apiMock.getCourse.mockReset()
     apiMock.getHoleTasks.mockReset()
     apiMock.getHoleTasks.mockResolvedValue(SAMPLE_TASK_LIST)
+    apiMock.getAssignments.mockReset()
+    apiMock.getAssignments.mockResolvedValue({ date: CLUB_DATE, duties: [], holes: [] })
     apiMock.getHoleMarks.mockReset()
     apiMock.getHoleMarks.mockImplementation(async (holeId) => ({
       date: CLUB_DATE,

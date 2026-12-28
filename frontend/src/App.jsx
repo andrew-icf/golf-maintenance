@@ -5,6 +5,8 @@ import { LANDING_PATH } from './components/layout/navItems'
 import { useAuth } from './features/auth/AuthContext'
 import { LoginForm } from './features/auth/LoginForm'
 import { ProtectedRoute } from './features/auth/ProtectedRoute'
+import { AssignmentsRoute } from './features/assignments/AssignmentsRoute'
+import { AssignmentsView } from './features/assignments/AssignmentsView'
 import { CourseView } from './features/course/CourseView'
 import { EquipmentView } from './features/equipment/EquipmentView'
 import { HoleDetailsView } from './features/hole/HoleDetailsView'
@@ -58,6 +60,12 @@ function App() {
         <Route path="/course" element={ <CourseView /> } />
         <Route path={ HOLE_ROUTE_PATTERN } element={ <HoleDetailsView /> } />
         <Route path="/equipment" element={ <EquipmentView /> } />
+        <Route path="/assignments" element={ 
+          <AssignmentsRoute> 
+            <AssignmentsView /> 
+          </AssignmentsRoute> 
+          }
+        />
       </Route>
 
       <Route path="*" element={ <Navigate to={ user ? LANDING_PATH : '/login' } replace /> } />

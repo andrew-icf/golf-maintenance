@@ -1,0 +1,350 @@
+.assignments-view {
+  width: 100%;
+  text-align: left;
+}
+
+/* The week buttons are centered by the Schedule's .week-nav, which sits in the middle column */
+.assignments-toolbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.assignments-savebar {
+  grid-column: 3;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.assignments-change-count {
+  color: #4d7a55;
+  font-size: 0.9rem;
+}
+
+.assignments-change-count.has-changes {
+  color: #8a5a00;
+  font-weight: 600;
+}
+
+.assignments-savebar button {
+  padding: 10px 18px;
+  border: 1px solid #dce8d7;
+  border-radius: 10px;
+  background: none;
+  color: #4d7a55;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.assignments-savebar button:hover:not(:disabled) {
+  background: #f4f7f2;
+}
+
+.assignments-savebar .primary {
+  border-color: #2f6b3c;
+  background: #2f6b3c;
+  color: #ffffff;
+}
+
+.assignments-savebar .primary:hover:not(:disabled) {
+  background: #255530;
+}
+
+.assignments-savebar button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.assignments-section + .assignments-section {
+  margin-top: 24px;
+}
+
+.assignments-section-title {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  color: #17341c;
+}
+
+.assignments-grid-scroll {
+  width: 100%;
+  max-height: 70vh;
+  overflow: auto;
+  border: 1px solid #dce8d7;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.assignments-grid {
+  width: 100%;
+  min-width: 900px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.85rem;
+}
+
+.assignments-grid th,
+.assignments-grid td {
+  border-bottom: 1px solid #edf3ea;
+  border-right: 1px solid #edf3ea;
+  vertical-align: top;
+  text-align: left;
+}
+
+.assignments-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 8px 10px;
+  background: #f4f7f2;
+  color: #2f4d38;
+  text-align: center;
+}
+
+.assignments-grid .assignments-row-title {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 140px;
+  padding: 8px 10px;
+  background: #ffffff;
+  color: #17341c;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.assignments-grid thead .assignments-row-title {
+  z-index: 3;
+  background: #f4f7f2;
+}
+
+.assignments-grid .assignments-standing {
+  background: #f9fbf8;
+  border-right: 2px solid #dce8d7;
+}
+
+.assignments-grid thead .assignments-standing {
+  background: #f4f7f2;
+  text-align: left;
+}
+
+.assignments-day-weekday {
+  font-weight: 700;
+}
+
+.assignments-day-date {
+  color: #4d7a55;
+  font-weight: 400;
+}
+
+.assignments-grid thead th.today {
+  background: #2f6b3c;
+  color: #ffffff;
+}
+
+.assignments-grid thead th.today .assignments-day-date {
+  color: #dcebd7;
+}
+
+.assignments-today {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.assignments-grid td.today {
+  background: #f6faf4;
+}
+
+/* Days that cannot be changed: before today, or further ahead than two weeks */
+.assignments-grid th.assignments-day-past,
+.assignments-grid td.assignments-day-past,
+.assignments-grid th.assignments-day-ahead,
+.assignments-grid td.assignments-day-ahead {
+  opacity: 0.6;
+}
+
+/* Big enough to tap on a cart tablet */
+.assignments-cell {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.assignments-cell:hover:not(:disabled) {
+  background: #eaf3e6;
+}
+
+.assignments-cell:focus-visible {
+  outline: 2px solid #2f6b3c;
+  outline-offset: -2px;
+}
+
+.assignments-cell:disabled {
+  cursor: default;
+}
+
+.assignments-cell.is-empty {
+  color: #b8c9b4;
+}
+
+/* A day with a change of its own, instead of the standing people */
+.assignments-cell.is-changed {
+  font-weight: 600;
+}
+
+/* Changed here and not saved yet */
+.assignments-cell.is-edited {
+  background: #fdf6e3;
+}
+
+.assignments-cell.is-edited:hover:not(:disabled) {
+  background: #faeccb;
+}
+
+.assignment-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: left;
+}
+
+.assignment-picker-people {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.assignment-picker-people legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #2f4d38;
+}
+
+.assignment-picker-people ul {
+  max-height: 40vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid #dce8d7;
+  border-radius: 10px;
+}
+
+.assignment-picker-people li + li {
+  border-top: 1px solid #edf3ea;
+}
+
+.assignment-picker-people label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 14px;
+  cursor: pointer;
+}
+
+.assignment-picker-people label:hover {
+  background: #f4f7f2;
+}
+
+.assignment-picker-people input {
+  width: 20px;
+  height: 20px;
+  accent-color: #2f6b3c;
+}
+
+.assignment-picker-hint {
+  margin: 0;
+  color: #4d7a55;
+  font-size: 0.85rem;
+}
+
+/* Every button the same size, sharing the row equally */
+/* Two buttons to a row, all the same size */
+.assignment-picker-actions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.assignment-picker-actions button {
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid #dce8d7;
+  border-radius: 10px;
+  background: none;
+  color: #4d7a55;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.assignment-picker-actions button:hover {
+  background: #f4f7f2;
+}
+
+.assignment-picker-actions .primary {
+  border-color: #2f6b3c;
+  background: #2f6b3c;
+  color: #ffffff;
+}
+
+.assignment-picker-actions .primary:hover {
+  background: #255530;
+}
+
+.assignment-picker-actions .outline {
+  border-color: #2f6b3c;
+  color: #2f6b3c;
+}
+
+.assignment-picker-actions .outline:hover {
+  background: #eaf3e6;
+}
+
+.assignment-picker-actions .cancel {
+  border-color: #dfe3ee;
+  color: #3f4a66;
+}
+
+.assignment-picker-actions .cancel:hover {
+  background: #f3f5fa;
+}
+
+.assignment-picker-actions .danger {
+  border-color: #f3c9c9;
+  background: #fdeeee;
+  color: #a32d2d;
+}
+
+.assignment-picker-actions .danger:hover {
+  background: #fadcdc;
+}
+
+@media (max-width: 640px) {
+  .assignments-toolbar {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .assignments-savebar {
+    grid-column: 1;
+    justify-self: stretch;
+    justify-content: space-between;
+  }
+}

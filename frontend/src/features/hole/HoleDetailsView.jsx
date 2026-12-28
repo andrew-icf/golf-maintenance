@@ -23,6 +23,8 @@ export function HoleDetailsView() {
   const [error, setError] = useState('')
   const [taskList, setTaskList] = useState(null)
   const [taskError, setTaskError] = useState('')
+  const [assignments, setAssignments] = useState(null)
+  const [assignmentsError, setAssignmentsError] = useState('')
 
   useEffect(() => {
     api
@@ -33,6 +35,11 @@ export function HoleDetailsView() {
       .getHoleTasks()
       .then(setTaskList)
       .catch((requestError) => setTaskError(requestError.message))
+    // Today's people for every duty and hole. The page does not wait for them.
+    api
+      .getAssignments()
+      .then(setAssignments)
+      .catch((requestError) => setAssignmentsError(requestError.message))
   }, [])
 
   if (error) {
@@ -91,6 +98,8 @@ export function HoleDetailsView() {
           user={ user }
           features={ details.features }
           taskList={ taskList }
+          assignments={ assignments }
+          assignmentsError={ assignmentsError }
         />
       )}
 

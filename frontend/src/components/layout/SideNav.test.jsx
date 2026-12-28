@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { ACCESS_CASES } from '../../test/fixtures/assignmentGridCases'
 import { SideNav } from './SideNav'
 import { NAV_ITEMS } from './navItems'
 
@@ -10,6 +11,9 @@ const TODAY = '2026-10-21'
 const TODAY_TEXT = 'Wed, Oct 21'
 const COURSE_NAME = 'Dagobah Pines Golf Club'
 const TOTAL_YARDAGE_TEXT = '10,763 yds'
+
+// Someone who sees every link in the nav
+const SUPERINTENDENT = { id: 'user-mon', job_title: 'superintendent' }
 
 function makeCourse(overrides = {}) {
   return {
@@ -95,10 +99,10 @@ const NO_CURRENT_PAGE_CASES = [
 ]
 
 // Actions
-function renderSideNav({ course = null, todayDate = TODAY, path = '/schedule' } = {}) {
+function renderSideNav({ course = null, todayDate = TODAY, path = '/schedule', user = SUPERINTENDENT } = {}) {
   return render(
     <MemoryRouter initialEntries={ [path] }>
-      <SideNav course={ course } todayDate={ todayDate } />
+      <SideNav course={ course } todayDate={ todayDate } user={ user } />
     </MemoryRouter>
   )
 }
@@ -164,13 +168,27 @@ describe('SideNav', () => {
       expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
     })
 
-    it('lists every page in order, each linking to its path', () => {
+    it('lists every page in order, each linking to its path, for someone who may see them all', () => {
       renderSideNav()
 
       const links = navLinks()
 
       expect(links.map((link) => link.textContent)).toEqual(NAV_ITEMS.map((item) => item.label))
       expect(links.map((link) => link.getAttribute('href'))).toEqual(NAV_ITEMS.map((item) => item.path))
+    })
+
+    it.each(ACCESS_CASES)('shows Assignments only to those who may use it, for $label', ({ user, allowed }) => {
+      renderSideNav({ user })
+
+      expect(screen.queryAllByRole('link', { name: 'Assignments' })).toHaveLength(allowed ? 1 : 0)
+    })
+
+    it.each(ACCESS_CASES)('shows the other pages to everyone, for $label', ({ user }) => {
+      renderSideNav({ user })
+
+      expect(navLinks().map((link) => link.textContent)).toEqual(
+        expect.arrayContaining(['Schedule', 'Course', 'Equipment'])
+      )
     })
 
     it('draws a hidden icon beside every label', () => {

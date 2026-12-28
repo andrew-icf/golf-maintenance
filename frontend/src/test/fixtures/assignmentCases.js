@@ -1,7 +1,6 @@
-// An example answer from GET /api/assignments for one day. A second day is included so the tests
-// can show that only the day asked for is used.
 export const TODAY = '2026-12-14'
 export const TOMORROW = '2026-12-15'
+export const CLUB_DAY = '2026-11-17'
 
 export const HAN = { id: 'user-han', name: 'Han Solo' }
 export const LANDO = { id: 'user-lando', name: 'Lando Calrissian' }
@@ -9,6 +8,7 @@ export const CHEWIE = { id: 'user-chewie', name: 'Chewbacca' }
 export const LUKE = { id: 'user-luke', name: 'Luke Skywalker' }
 export const REY = { id: 'user-rey', name: 'Rey Niima' }
 export const FINN = { id: 'user-finn', name: 'Finn' }
+export const YODA = { id: 'user-yoda', name: 'Yoda' }
 
 export const ASSIGNMENTS = {
   date: TODAY,
@@ -83,4 +83,23 @@ export const ODD_ASSIGNMENTS = {
     { code: '', standing: [HAN], days: [] },
   ],
   holes: [null, { hole_id: 'hole-1', standing: [], days: [{ date: TODAY, people: [null, LUKE] }] }],
+}
+
+export function assignmentsOnHole(holeId) {
+  return {
+    date: CLUB_DAY,
+    duties: [
+      {
+        duty_id: 'duty-rolling',
+        code: 'rolling',
+        name: 'Rolling',
+        standing: [HAN],
+        days: [{ date: CLUB_DAY, changed: false, people: [HAN] }],
+      },
+    ],
+    holes: [
+      { hole_id: holeId, standing: [YODA], days: [{ date: CLUB_DAY, changed: false, people: [YODA] }] },
+      { hole_id: 'another-hole', standing: [REY], days: [{ date: CLUB_DAY, changed: false, people: [REY] }] },
+    ],
+  }
 }

@@ -3,28 +3,28 @@ import { Checklist } from './Checklist'
 import { ResponsibleToday } from './ResponsibleToday'
 import { formatClubDate, marksFromServer } from './checklistMarks'
 import { buildChecklistItems, listDuties } from './checklistTasks'
-import { buildSampleAssignments } from './responsibleList'
+import { buildAssignedPeople } from './responsibleList'
 import { useHoleMarks } from './useHoleMarks'
 import './HoleChecklist.css'
 
 // Who is responsible and today's checklist for one hole. The tasks follow the club's task list and
-// the hole's features, and the checks come from the server. The people under Responsible today are
-// samples until assignments exist. The hole page keys this by hole.
-export function HoleChecklist({ holeId, user, features, taskList }) {
+// the hole's features, and the checks come from the server. Who is responsible comes from the
+// assignments the page loaded, and the checklist works without them. The hole page keys this by hole.
+export function HoleChecklist({ holeId, user, features, taskList, assignments, assignmentsError }) {
   const items = useMemo(() => buildChecklistItems(features, taskList), [features, taskList])
   const { status, date, serverMarks, error, pendingIds, notice, check, skip, undo, retry, dismissNotice } =
     useHoleMarks(holeId)
   const marks = useMemo(() => marksFromServer(items, serverMarks), [items, serverMarks])
+  const assignedPeople = useMemo(() => buildAssignedPeople(assignments, holeId), [assignments, holeId])
   const duties = listDuties(items, taskList?.duties)
   const clubDate = formatClubDate(date)
 
   return (
     <>
-      <ResponsibleToday duties={ duties } assignments={ buildSampleAssignments(user) } user={ user } />
-      { duties.length > 0 && (
-        <p className="hole-checklist-note">
-          The people under Responsible today are samples until assignments are set up.
-        </p>
+      {/* No people at all means the assignments have not arrived or were not usable, so no list */}
+      { assignedPeople.size > 0 && <ResponsibleToday duties={ duties } assignments={ assignedPeople } user={ user } /> }
+      { assignmentsError && duties.length > 0 && (
+        <p role="alert" className="error">{ `Could not load who is responsible: ${assignmentsError}` }</p>
       )}
 
       { status === 'loading' && <p className="status">Loading today’s checks…</p> }

@@ -2,11 +2,12 @@ import { NavLink } from 'react-router-dom'
 import { formatCourseSize, formatYardage } from '../../features/course/courseSummary'
 import { formatShortDate } from '../../features/schedule/scheduleDates'
 import { NavIcon } from './NavIcon'
-import { NAV_ITEMS } from './navItems'
+import { visibleNavItems } from './navItems'
 import './SideNav.css'
 
-// `course` is the output of summarizeCourse, or null until the course details are available
-export function SideNav({ course, todayDate }) {
+// `course` is the output of summarizeCourse, or null until the course details are available.
+// `user` decides which links are shown.
+export function SideNav({ course, todayDate, user }) {
   return (
     <aside className="side-nav">
       <div className="side-nav-header">
@@ -40,7 +41,7 @@ export function SideNav({ course, todayDate }) {
 
       <nav aria-label="Main">
         <ul className="side-nav-list">
-          {NAV_ITEMS.map((item) => (
+          {visibleNavItems(user).map((item) => (
             <li key={ item.path }>
               <NavLink
                 to={ item.path }

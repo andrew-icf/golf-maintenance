@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { LANDING_PATH, NAV_ITEMS, findNavItem } from './navItems'
+import { ACCESS_CASES } from '../../test/fixtures/assignmentGridCases'
+import { LANDING_PATH, NAV_ITEMS, findNavItem, visibleNavItems } from './navItems'
 
 // Test data
 const ALLOWED_WIDTHS = ['full', 'reading']
@@ -58,6 +59,15 @@ describe('NAV_ITEMS', () => {
 
   it('lands on a page that exists', () => {
     expect(NAV_ITEMS.map((item) => item.path)).toContain(LANDING_PATH)
+  })
+})
+
+describe('visibleNavItems', () => {
+  it.each(ACCESS_CASES)('lists Assignments only when allowed, for $label', ({ user, allowed }) => {
+    const paths = visibleNavItems(user).map((item) => item.path)
+
+    expect(paths.includes('/assignments')).toBe(allowed)
+    expect(paths).toEqual(expect.arrayContaining(['/schedule', '/course', '/equipment']))
   })
 })
 

@@ -88,3 +88,26 @@ export const ODD_WEEK_ANSWER = {
   ],
   holes: 'none',
 }
+
+export const USERS = [
+  { id: 'user-han', full_name: 'Han Solo', role: 'staff', job_title: 'operator' },
+  { id: 'user-lando', full_name: 'Lando Calrissian', role: 'staff', job_title: 'operator' },
+  { id: 'user-rey', full_name: 'Rey Niima', role: 'staff', job_title: 'operator' },
+  { id: 'user-luke', full_name: 'Luke Skywalker', role: 'staff', job_title: 'greenskeeper' },
+  { id: 'user-finn', full_name: 'Finn', role: 'staff', job_title: 'greenskeeper' },
+  { id: 'user-mon', full_name: 'Mon Mothma', role: 'admin', job_title: 'superintendent' },
+  { id: 'user-nobody', full_name: 'No Title', role: 'staff', job_title: null },
+]
+
+// Who may see and use the Assignments screen
+export const ACCESS_CASES = [
+  { label: 'a superintendent', user: { id: 'u1', job_title: 'superintendent' }, allowed: true },
+  { label: 'an assistant superintendent', user: { id: 'u2', job_title: 'assistant_superintendent' }, allowed: true },
+  { label: 'a master mechanic', user: { id: 'u3', job_title: 'master_mechanic' }, allowed: false },
+  { label: 'an operator', user: { id: 'u4', job_title: 'operator' }, allowed: false },
+  { label: 'a greenskeeper', user: { id: 'u5', job_title: 'greenskeeper' }, allowed: false },
+  { label: 'a landscaper', user: { id: 'u6', job_title: 'landscaper' }, allowed: false },
+  { label: 'an office admin', user: { id: 'u7', job_title: 'office_admin' }, allowed: false },
+  { label: 'a person with no job title', user: { id: 'u8', job_title: null }, allowed: false },
+  { label: 'nobody', user: null, allowed: false },
+]

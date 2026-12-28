@@ -17,6 +17,13 @@ const ICON_SHAPES = {
       <path d="M9 8V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18" />
     </>
   ),
+  assignments: (
+    <>
+      <rect x="5" y="4" width="14" height="17" rx="2" />
+      <path d="M9 4v-.5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V4" />
+      <path d="M8.5 11.5l1.5 1.5 2.5-2.5M8.5 17h7" />
+    </>
+  ),
 }
 
 export function NavIcon({ name, size = 20 }) {

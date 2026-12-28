@@ -40,11 +40,22 @@ vi.mock('./features/equipment/EquipmentView', async () => {
   return { EquipmentView: () => createElement('p', null, 'Equipment page') }
 })
 
+vi.mock('./features/assignments/AssignmentsView', async () => {
+  const { createElement } = await import('react')
+  return { AssignmentsView: () => createElement('p', null, 'Assignments page') }
+})
+
 // Test data
 const MON_MOTHMA = {
   id: 'user-mon',
   full_name: 'Mon Mothma',
   job_title: 'superintendent',
+  role: 'admin',
+}
+const MASTER_MECHANIC = {
+  id: 'user-obi',
+  full_name: 'Obi-Wan Kenobi',
+  job_title: 'master_mechanic',
   role: 'admin',
 }
 const COURSE_NAME = 'Dagobah Pines Golf Club'
@@ -64,6 +75,7 @@ function itemAt(path) {
 const LANDING_ITEM = itemAt(LANDING_PATH)
 const COURSE_ITEM = itemAt('/course')
 const EQUIPMENT_ITEM = itemAt('/equipment')
+const ASSIGNMENTS_ITEM = itemAt('/assignments')
 
 // Each page stand-in above says "<label> page"
 function pageText(item) {
@@ -81,6 +93,7 @@ const LOGGED_OUT_PATHS = [
   { label: 'the schedule page', path: '/schedule' },
   { label: 'the course page', path: '/course' },
   { label: 'the equipment page', path: '/equipment' },
+  { label: 'the assignments page', path: '/assignments' },
   { label: 'the retired clock page', path: RETIRED_CLOCK_PATH },
   { label: 'a hole details page', path: HOLE_DETAILS_PATH },
   { label: 'an unknown page', path: '/unknown' },
@@ -213,6 +226,25 @@ describe('App', () => {
 
       expect(screen.getByText(COURSE_NAME)).toBeInTheDocument()
       expect(apiMock.getCourse).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('when logged in as someone who may not change assignments', () => {
+    beforeEach(() => {
+      givenAuth({ user: MASTER_MECHANIC })
+    })
+
+    it('sends them from the Assignments page to the landing page', async () => {
+      await renderLoadedApp(ASSIGNMENTS_ITEM.path)
+
+      expect(screen.getByText(pageText(LANDING_ITEM))).toBeInTheDocument()
+      expect(screen.queryByText(pageText(ASSIGNMENTS_ITEM))).not.toBeInTheDocument()
+    })
+
+    it('does not show them the Assignments link', async () => {
+      await renderLoadedApp(LANDING_PATH)
+
+      expect(screen.queryByRole('link', { name: ASSIGNMENTS_ITEM.label })).not.toBeInTheDocument()
     })
   })
 

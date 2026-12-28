@@ -84,7 +84,7 @@ export function AppLayout() {
 
   return (
     <div className="app-layout">
-      <SideNav course={ course } todayDate={ todayDateString() } />
+      <SideNav course={ course } todayDate={ todayDateString() } user={ user } />
       <div className="app-layout-main">
         <TopBar
           title={ navItem?.title ?? '' }
